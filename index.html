@@ -1,36 +1,14 @@
-apiKey: "AIzaSyCUn5P9RBONzCrbOkOCBTjN75x9sl46YKo"
-authDomain: "rina-hiro.firebaseapp.com"
-projectId: "rina-hiro"
-storageBucket: "rina-hiro.firebasestorage.app"
-messagingSenderId: "449782535123"
-appId: "1:449782535123:web:203c55b1e4b007cf1c5526"
-measurementId: "G-SQXEHT6YBC"
-```[span_0](start_span)[span_0](end_span)
-
-この設定を最初から組み込んだ、**Firebase（Firestore）リアルタイム同期版の完全な HTML（`index.html`）** です。
-* **GAS やスプレッドシートは不要**です。
-* 1台で問題を追加したり、勉強・お手伝い・スクラッチ・ご褒美交換をすると、**他の2台の iPad にもリアルタイムで自動反映**されます。
-* 初回起動時に Firestore が空であれば、**サンプルデータが自動で保存**されます。
-* 管理者モードに切り替えるときの PIN は `1234` です。
-
----
-
-### Firebase（Firestore）対応版 `index.html`（完全コード）
-
-メモアプリやテキストエディタにそのまま保存し、ファイル名を **`index.html`** にして使ってください。
-
-```html
 <!DOCTYPE html>
 <html lang="ja">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>自主勉強＆ご褒美スクラッチ</title>
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
-  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
-  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
-  <script defer src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
-  <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <link rel="stylesheet" href="[https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css](https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css)" />
+  <script defer src="[https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js](https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js)"></script>
+  <script defer src="[https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js](https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js)"></script>
+  <script defer src="[https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js](https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js)"></script>
+  <script defer src="[https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js](https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js)"></script>
   <style>
     :root {
       --bg: #f6f7f9;
@@ -169,7 +147,6 @@ measurementId: "G-SQXEHT6YBC"
   </header>
 
   <main>
-    <!-- ホーム -->
     <section id="tab-home" class="tab-panel">
       <div class="wallet-card">
         <div class="wallet-top">
@@ -197,7 +174,6 @@ measurementId: "G-SQXEHT6YBC"
       </div>
     </section>
 
-    <!-- 勉強（忘却曲線） -->
     <section id="tab-study" class="tab-panel hidden">
       <div class="card">
         <div class="row" style="padding-top:0;">
@@ -262,7 +238,6 @@ measurementId: "G-SQXEHT6YBC"
       </div>
     </section>
 
-    <!-- 保管庫 -->
     <section id="tab-vault" class="tab-panel hidden">
       <div class="card">
         <div class="section-title">保管庫（「完璧」3回達成）</div>
@@ -271,7 +246,6 @@ measurementId: "G-SQXEHT6YBC"
       </div>
     </section>
 
-    <!-- スクラッチ＆お手伝い -->
     <section id="tab-scratch" class="tab-panel hidden">
       <div class="card">
         <div class="section-title">🎟 スクラッチチャンス</div>
@@ -309,7 +283,6 @@ measurementId: "G-SQXEHT6YBC"
       </div>
     </section>
 
-    <!-- ご褒美 -->
     <section id="tab-rewards" class="tab-panel hidden">
       <div class="card">
         <div class="row" style="padding-top:0;">
@@ -323,7 +296,6 @@ measurementId: "G-SQXEHT6YBC"
       </div>
     </section>
 
-    <!-- 成績・履歴 -->
     <section id="tab-stats" class="tab-panel hidden">
       <div class="card">
         <div class="row" style="padding-top:0;">
@@ -355,7 +327,6 @@ measurementId: "G-SQXEHT6YBC"
     <button type="button" data-tab="stats"><span class="ico">📈</span>成績</button>
   </nav>
 
-  <!-- ご褒美/お手伝い編集モーダル -->
   <div id="editModal" class="modal-bg">
     <div class="modal">
       <div class="row" style="padding-top:0;">
@@ -377,10 +348,10 @@ measurementId: "G-SQXEHT6YBC"
   <div id="toast" class="toast"></div>
 
   <script type="module">
-    import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
+    import { initializeApp } from "[https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js](https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js)";
     import {
       getFirestore, doc, setDoc, onSnapshot
-    } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+    } from "[https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js](https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js)";
 
     const firebaseConfig = {
       apiKey: "AIzaSyCUn5P9RBONzCrbOkOCBTjN75x9sl46YKo",
@@ -460,6 +431,7 @@ measurementId: "G-SQXEHT6YBC"
     let state = loadLocalCache();
     let currentRole = 'hiroto';
     let adminUnlocked = false;
+    let lockedRole = null;
     let currentQuestionId = null;
     let pendingScratchPrize = null;
     let scratchIsDrawing = false;
@@ -490,6 +462,22 @@ measurementId: "G-SQXEHT6YBC"
       toast._t = setTimeout(() => el.classList.remove('show'), 2200);
     }
 
+    function applyLockedRole() {
+      const sel = document.getElementById('userSelect');
+      if (lockedRole) {
+        currentRole = lockedRole;
+        sel.value = lockedRole;
+        if (lockedRole !== 'admin') {
+          Array.from(sel.options).forEach(opt => {
+            if (opt.value !== lockedRole) opt.disabled = true;
+          });
+          sel.disabled = true;
+        }
+      } else {
+        sel.value = currentRole;
+      }
+    }
+
     async function saveState() {
       state.updatedAt = new Date().toISOString();
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
@@ -510,12 +498,12 @@ measurementId: "G-SQXEHT6YBC"
         if (snap.exists()) {
           state = Object.assign(structuredClone(DEFAULT_STATE), snap.data());
           localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+          applyLockedRole();
           renderAll();
           if (!document.getElementById('tab-study').classList.contains('hidden')) pickNextQuestion();
           if (!document.getElementById('tab-stats').classList.contains('hidden')) renderStats();
           setSyncBadge('リアルタイム同期済', 'ok');
         } else {
-          // 初回のみサンプルデータを自動作成
           setDoc(STATE_DOC, state)
             .then(() => setSyncBadge('初期データ作成済', 'ok'))
             .catch(() => setSyncBadge('同期エラー', 'err'));
@@ -892,11 +880,22 @@ measurementId: "G-SQXEHT6YBC"
       filterSel.add(new Option(s, s));
     });
 
+    const params = new URLSearchParams(location.search);
+    const rawLocked = params.get('u');
+    if (rawLocked && ['hiroto', 'rina', 'admin'].includes(rawLocked)) {
+      lockedRole = rawLocked;
+      applyLockedRole();
+    }
+
     document.querySelectorAll('nav.bottom button').forEach(b => {
       b.addEventListener('click', () => window.switchTab(b.dataset.tab));
     });
 
     document.getElementById('userSelect').addEventListener('change', e => {
+      if (lockedRole && lockedRole !== 'admin') {
+        e.target.value = lockedRole;
+        return;
+      }
       const val = e.target.value;
       if (val === 'admin' && !adminUnlocked) {
         const pin = prompt('管理者PINを入力してください（初期: 1234）');

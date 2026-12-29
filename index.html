@@ -4,11 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>自主勉強＆ご褒美スクラッチ</title>
-  <link rel="stylesheet" href="[https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css](https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css)" />
-  <script defer src="[https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js](https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js)"></script>
-  <script defer src="[https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js](https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js)"></script>
-  <script defer src="[https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js](https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js)"></script>
-  <script defer src="[https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js](https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js)"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
   <style>
     :root {
       --bg: #f6f7f9;
@@ -69,7 +69,7 @@
     .progress-bar { height: 100%; background: #fff; border-radius: 999px; transition: width 0.25s; }
     .grid2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
     .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-    @media (max-width: 600px) { .grid3 { grid-template-columns: 1fr; } }
+    @media (max-width: 600px) { .grid2, .grid3 { grid-template-columns: 1fr; } }
     .tile {
       background: var(--card); border: 1px solid var(--line); border-radius: 16px;
       padding: 16px; text-align: center; font-weight: 800; cursor: pointer;
@@ -90,6 +90,12 @@
       background: #fafafa; border: 1px dashed #cbd5e1; border-radius: 14px;
       padding: 16px; min-height: 96px; font-size: 17px; line-height: 1.65;
     }
+    .q-photo {
+      display: block; max-width: 100%; max-height: 320px; width: auto; height: auto;
+      border-radius: 12px; margin-top: 10px; border: 1px solid var(--line); object-fit: contain;
+    }
+    .preview-box { margin-top: 8px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    .preview-box img { width: 96px; height: 96px; object-fit: cover; border-radius: 10px; border: 1px solid var(--line); }
     .scratch-wrap { position: relative; width: 100%; max-width: 420px; height: 170px; margin: 10px auto; border-radius: 16px; overflow: hidden; border: 2px dashed #f59e0b; }
     .scratch-prize {
       position: absolute; inset: 0; display: flex; flex-direction: column;
@@ -179,7 +185,7 @@
         <div class="row" style="padding-top:0;">
           <div>
             <div class="section-title">忘却曲線トレーニング</div>
-            <div class="muted">「完璧」3回で保管庫へ移動します（LaTeX数式 `$x^2$` 対応）</div>
+            <div class="muted">「完璧」3回で保管庫へ移動します（写真・`$x^2$` 数式対応）</div>
           </div>
           <select id="studySubjectFilter">
             <option value="ALL">全教科</option>
@@ -194,10 +200,14 @@
             <span id="qPerfPill" class="pill">完璧 0/3</span>
           </div>
           <div id="qPromptView" class="q-box"></div>
+          <img id="qPromptPhoto" class="q-photo hidden" alt="問題写真" />
           <div style="margin-top:10px;">
             <button id="toggleAnswerBtn" type="button">答えを見る</button>
           </div>
-          <div id="qAnswerBox" class="q-box hidden" style="margin-top:8px;background:#f0fdf4;border-color:#86efac;"></div>
+          <div id="qAnswerBox" class="q-box hidden" style="margin-top:8px;background:#f0fdf4;border-color:#86efac;">
+            <div id="qAnswerText"></div>
+            <img id="qAnswerPhoto" class="q-photo hidden" alt="解説写真" />
+          </div>
           <div class="grid3" style="margin-top:12px;">
             <button type="button" class="soft" onclick="rateQuestion('again')">もう一回<br><span class="muted">すぐ再出題</span></button>
             <button type="button" onclick="rateQuestion('good')">まあまあ<br><span class="muted">少し間隔あけ</span></button>
@@ -207,7 +217,7 @@
       </div>
 
       <div class="card">
-        <div class="section-title">問題追加（写真・OCR・直接入力）</div>
+        <div class="section-title">問題追加（写真圧縮・OCR・直接入力）</div>
         <div class="grid2">
           <div class="field">
             <label>教科（中学全9教科）</label>
@@ -215,23 +225,44 @@
           </div>
           <div class="field">
             <label>タグ（カンマ区切り可）</label>
-            <input id="newQTag" placeholder="例: 一次関数, テスト範囲" />
+            <input id="newQTag" placeholder="例: 理科実験, 歴史資料" />
           </div>
         </div>
+
+        <div class="grid2">
+          <div class="field">
+            <label>問題写真（自動圧縮して保存）</label>
+            <input id="qPhotoInput" type="file" accept="image/*" capture="environment" />
+            <div class="preview-box">
+              <img id="qPhotoPreview" class="hidden" alt="問題プレビュー" />
+              <span id="qPhotoInfo" class="muted">未選択</span>
+              <button id="clearQPhotoBtn" type="button" class="hidden">削除</button>
+            </div>
+          </div>
+          <div class="field">
+            <label>答え・解説写真（任意・自動圧縮）</label>
+            <input id="aPhotoInput" type="file" accept="image/*" capture="environment" />
+            <div class="preview-box">
+              <img id="aPhotoPreview" class="hidden" alt="解説プレビュー" />
+              <span id="aPhotoInfo" class="muted">未選択</span>
+              <button id="clearAPhotoBtn" type="button" class="hidden">削除</button>
+            </div>
+          </div>
+        </div>
+
         <div class="field">
-          <label>画像から文字抽出（容量節約のためテキスト化）</label>
+          <label>任意：問題写真から文字抽出（下書き用）</label>
           <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-            <input id="ocrFileInput" type="file" accept="image/*" capture="environment" style="max-width:260px;" />
-            <button id="runOcrBtn" type="button">文字を抽出</button>
+            <button id="runOcrBtn" type="button">選択中の問題写真からOCR</button>
             <span id="ocrStatus" class="muted"></span>
           </div>
         </div>
         <div class="field">
-          <label>問題文（数式は `$...$` で記述可能）</label>
-          <textarea id="newQPrompt" placeholder="例: 二次方程式の解の公式は $x = \frac{-b \pm \sqrt{b^2-4ac}}{2a}$"></textarea>
+          <label>問題文（写真だけでも登録OK）</label>
+          <textarea id="newQPrompt" placeholder="例: 実験Aで発生する気体は？（写真だけでも登録可）"></textarea>
         </div>
         <div class="field">
-          <label>答え・解説</label>
+          <label>答え・解説（写真だけでも登録OK）</label>
           <textarea id="newQAnswer" placeholder="答えやポイントを入力"></textarea>
         </div>
         <button id="addQuestionBtn" type="button" class="primary">問題を登録（リアルタイム共有）</button>
@@ -348,10 +379,10 @@
   <div id="toast" class="toast"></div>
 
   <script type="module">
-    import { initializeApp } from "[https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js](https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js)";
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
     import {
-      getFirestore, doc, setDoc, onSnapshot
-    } from "[https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js](https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js)";
+      getFirestore, doc, setDoc, deleteDoc, onSnapshot, collection
+    } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
 
     const firebaseConfig = {
       apiKey: "AIzaSyCUn5P9RBONzCrbOkOCBTjN75x9sl46YKo",
@@ -366,10 +397,37 @@
     const app = initializeApp(firebaseConfig);
     const db = getFirestore(app);
     const STATE_DOC = doc(db, "studyApp", "sharedState");
+    const QUESTIONS_COL = collection(db, "studyApp", "sharedState", "questions");
 
     const SUBJECTS = ['国語','社会','数学','理科','英語','音楽','美術','保健体育','技術・家庭'];
     const ADMIN_PIN = '1234';
-    const STORAGE_KEY = 'study_scratch_fb_cache_v1';
+    const STORAGE_KEY = 'study_scratch_fb_cache_v2';
+    const MAX_IMAGE_BYTES = 700 * 1024; // Firestore 1MB制限の安全マージン
+
+    const DEFAULT_QUESTIONS = [
+      {
+        id: 'q1', subject: '数学', tag: '公式',
+        prompt: '二次方程式 $ax^2+bx+c=0$ の解の公式は？',
+        answer: '$x = \\frac{-b \\pm \\sqrt{b^2-4ac}}{2a}$',
+        promptPhoto: '', answerPhoto: '',
+        updatedAt: new Date().toISOString(),
+        perUser: {
+          hiroto: { perfectCount: 1, reps: 2, intervalDays: 2, dueAt: Date.now() + 86400000 },
+          rina:   { perfectCount: 0, reps: 1, intervalDays: 0, dueAt: 0 }
+        }
+      },
+      {
+        id: 'q2', subject: '理科', tag: '化学',
+        prompt: '水の電気分解で陰極に発生する気体は？',
+        answer: '水素（$H_2$）',
+        promptPhoto: '', answerPhoto: '',
+        updatedAt: new Date().toISOString(),
+        perUser: {
+          hiroto: { perfectCount: 3, reps: 3, intervalDays: 10, dueAt: Date.now() + 864000000 },
+          rina:   { perfectCount: 1, reps: 1, intervalDays: 2, dueAt: Date.now() + 86400000 }
+        }
+      }
+    ];
 
     const DEFAULT_STATE = {
       updatedAt: new Date().toISOString(),
@@ -388,28 +446,6 @@
           { pts: 50, pct: 5 }
         ]
       },
-      questions: [
-        {
-          id: 'q1', subject: '数学', tag: '公式',
-          prompt: '二次方程式 $ax^2+bx+c=0$ の解の公式は？',
-          answer: '$x = \\frac{-b \\pm \\sqrt{b^2-4ac}}{2a}$',
-          updatedAt: new Date().toISOString(),
-          perUser: {
-            hiroto: { perfectCount: 1, reps: 2, intervalDays: 2, dueAt: Date.now() + 86400000 },
-            rina:   { perfectCount: 0, reps: 1, intervalDays: 0, dueAt: 0 }
-          }
-        },
-        {
-          id: 'q2', subject: '理科', tag: '化学',
-          prompt: '水の電気分解で陰極に発生する気体は？',
-          answer: '水素（$H_2$）',
-          updatedAt: new Date().toISOString(),
-          perUser: {
-            hiroto: { perfectCount: 3, reps: 3, intervalDays: 10, dueAt: Date.now() + 864000000 },
-            rina:   { perfectCount: 1, reps: 1, intervalDays: 2, dueAt: Date.now() + 86400000 }
-          }
-        }
-      ],
       chores: [
         { id: 'c1', title: 'お風呂そうじ', points: 15, updatedAt: new Date().toISOString() },
         { id: 'c2', title: '靴そろえ', points: 5, updatedAt: new Date().toISOString() },
@@ -429,6 +465,8 @@
     };
 
     let state = loadLocalCache();
+    let questions = [];
+    let questionsInitialized = false;
     let currentRole = 'hiroto';
     let adminUnlocked = false;
     let lockedRole = null;
@@ -437,15 +475,25 @@
     let scratchIsDrawing = false;
     let statsChart = null;
     let editTarget = null;
+    let draftPromptPhoto = '';
+    let draftAnswerPhoto = '';
 
     function loadLocalCache() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
         if (!raw) return structuredClone(DEFAULT_STATE);
-        return Object.assign(structuredClone(DEFAULT_STATE), JSON.parse(raw));
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed.questions)) questions = parsed.questions;
+        return Object.assign(structuredClone(DEFAULT_STATE), parsed);
       } catch {
         return structuredClone(DEFAULT_STATE);
       }
+    }
+
+    function writeLocalCache() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...state, questions }));
+      } catch {}
     }
 
     function setSyncBadge(text, cls = '') {
@@ -480,11 +528,13 @@
 
     async function saveState() {
       state.updatedAt = new Date().toISOString();
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      writeLocalCache();
       renderAll();
       try {
         setSyncBadge('保存中...', 'warn');
-        await setDoc(STATE_DOC, state);
+        const payload = { ...state };
+        delete payload.questions;
+        await setDoc(STATE_DOC, payload);
         setSyncBadge('リアルタイム同期済', 'ok');
       } catch (err) {
         console.error(err);
@@ -493,24 +543,105 @@
       }
     }
 
+    async function saveQuestionDoc(q) {
+      q.updatedAt = new Date().toISOString();
+      writeLocalCache();
+      try {
+        setSyncBadge('問題保存中...', 'warn');
+        await setDoc(doc(QUESTIONS_COL, q.id), q);
+        setSyncBadge('リアルタイム同期済', 'ok');
+      } catch (err) {
+        console.error(err);
+        setSyncBadge('同期エラー', 'err');
+        toast('問題の保存に失敗しました（写真が大きすぎる可能性があります）');
+      }
+    }
+
     function startRealtimeSync() {
       onSnapshot(STATE_DOC, (snap) => {
         if (snap.exists()) {
-          state = Object.assign(structuredClone(DEFAULT_STATE), snap.data());
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+          const data = snap.data();
+          state = Object.assign(structuredClone(DEFAULT_STATE), data);
+          if (Array.isArray(data.questions) && !questionsInitialized && questions.length === 0) {
+            questions = data.questions;
+          }
+          writeLocalCache();
           applyLockedRole();
           renderAll();
-          if (!document.getElementById('tab-study').classList.contains('hidden')) pickNextQuestion();
           if (!document.getElementById('tab-stats').classList.contains('hidden')) renderStats();
           setSyncBadge('リアルタイム同期済', 'ok');
         } else {
-          setDoc(STATE_DOC, state)
+          const payload = { ...state };
+          delete payload.questions;
+          setDoc(STATE_DOC, payload)
             .then(() => setSyncBadge('初期データ作成済', 'ok'))
             .catch(() => setSyncBadge('同期エラー', 'err'));
         }
       }, (err) => {
         console.error(err);
         setSyncBadge('接続エラー', 'err');
+      });
+
+      onSnapshot(QUESTIONS_COL, async (snap) => {
+        questionsInitialized = true;
+        if (snap.empty && questions.length === 0) {
+          for (const dq of DEFAULT_QUESTIONS) {
+            await setDoc(doc(QUESTIONS_COL, dq.id), dq).catch(() => {});
+          }
+          return;
+        }
+        const list = [];
+        snap.forEach(d => list.push(d.data()));
+        list.sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || ''));
+        questions = list;
+        writeLocalCache();
+        renderVault();
+        if (!document.getElementById('tab-study').classList.contains('hidden')) pickNextQuestion();
+      }, (err) => {
+        console.error(err);
+      });
+    }
+
+    function dataUrlBytes(dataUrl) {
+      const b64 = (dataUrl.split(',')[1] || '');
+      return Math.floor((b64.length * 3) / 4);
+    }
+
+    function compressImageFile(file, maxEdge = 720, initialQuality = 0.62) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = reject;
+        reader.onload = () => {
+          const img = new Image();
+          img.onerror = reject;
+          img.onload = () => {
+            let w = img.naturalWidth || img.width;
+            let h = img.naturalHeight || img.height;
+            if (w > maxEdge || h > maxEdge) {
+              if (w >= h) { h = Math.round((h * maxEdge) / w); w = maxEdge; }
+              else { w = Math.round((w * maxEdge) / h); h = maxEdge; }
+            }
+            const canvas = document.createElement('canvas');
+            const ctx = canvas.getContext('2d');
+            let quality = initialQuality;
+            let out = '';
+
+            for (let attempt = 0; attempt < 4; attempt++) {
+              canvas.width = w;
+              canvas.height = h;
+              ctx.clearRect(0, 0, w, h);
+              ctx.drawImage(img, 0, 0, w, h);
+              out = canvas.toDataURL('image/jpeg', quality);
+              if (dataUrlBytes(out) <= MAX_IMAGE_BYTES) break;
+              quality = Math.max(0.35, quality - 0.12);
+              w = Math.round(w * 0.8);
+              h = Math.round(h * 0.8);
+            }
+            resolve({ dataUrl: out, kb: Math.round(dataUrlBytes(out) / 1024) });
+          };
+          img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
       });
     }
 
@@ -575,7 +706,7 @@
       const uid = activeLearnerId();
       const subj = document.getElementById('studySubjectFilter').value;
       const now = Date.now();
-      const candidates = (state.questions || []).filter(q => {
+      const candidates = questions.filter(q => {
         if (subj !== 'ALL' && q.subject !== subj) return false;
         const pu = (q.perUser && q.perUser[uid]) || { perfectCount: 0, dueAt: 0 };
         return pu.perfectCount < 3;
@@ -607,17 +738,30 @@
       document.getElementById('qSubjectPill').textContent = q.subject;
       document.getElementById('qTagPill').textContent = '#' + (q.tag || 'タグなし');
       document.getElementById('qPerfPill').textContent = `完璧 ${pu.perfectCount || 0}/3`;
-      document.getElementById('qPromptView').textContent = q.prompt;
-      document.getElementById('qAnswerBox').textContent = q.answer || '（答え未入力）';
+
+      const pv = document.getElementById('qPromptView');
+      pv.textContent = q.prompt || '（写真問題）';
+      renderMath(pv);
+
+      const pImg = document.getElementById('qPromptPhoto');
+      if (q.promptPhoto) { pImg.src = q.promptPhoto; pImg.classList.remove('hidden'); }
+      else { pImg.removeAttribute('src'); pImg.classList.add('hidden'); }
+
+      const at = document.getElementById('qAnswerText');
+      at.textContent = q.answer || '（答え未入力）';
+      renderMath(at);
+
+      const aImg = document.getElementById('qAnswerPhoto');
+      if (q.answerPhoto) { aImg.src = q.answerPhoto; aImg.classList.remove('hidden'); }
+      else { aImg.removeAttribute('src'); aImg.classList.add('hidden'); }
+
       document.getElementById('qAnswerBox').classList.add('hidden');
-      renderMath(document.getElementById('qPromptView'));
-      renderMath(document.getElementById('qAnswerBox'));
     }
 
-    window.rateQuestion = function(rating) {
+    window.rateQuestion = async function(rating) {
       if (!currentQuestionId) return;
       const uid = currentRole === 'admin' ? 'hiroto' : currentRole;
-      const q = state.questions.find(x => x.id === currentQuestionId);
+      const q = questions.find(x => x.id === currentQuestionId);
       if (!q) return;
       q.perUser = q.perUser || {};
       const pu = q.perUser[uid] || { perfectCount: 0, reps: 0, intervalDays: 0, dueAt: 0 };
@@ -643,17 +787,16 @@
       }
       state.users[uid].stats[q.subject] = stats;
       q.perUser[uid] = pu;
-      q.updatedAt = new Date().toISOString();
 
       awardActivity(uid, `${q.subject}演習（${rating}）`, rating === 'perfect' ? 10 : 5, 'study');
-      saveState();
+      await Promise.all([saveState(), saveQuestionDoc(q)]);
       pickNextQuestion();
     };
 
     function renderVault() {
       const uid = activeLearnerId();
       const list = document.getElementById('vaultList');
-      const vaulted = (state.questions || []).filter(q => (q.perUser?.[uid]?.perfectCount || 0) >= 3);
+      const vaulted = questions.filter(q => (q.perUser?.[uid]?.perfectCount || 0) >= 3);
       if (!vaulted.length) {
         list.innerHTML = '<div class="muted">まだ保管庫に入った問題はありません。</div>';
         return;
@@ -669,7 +812,8 @@
           ${grouped[subj].map(q => `
             <div class="row">
               <div>
-                <div>${q.prompt}</div>
+                <div>${q.prompt || '（写真問題）'}</div>
+                ${q.promptPhoto ? `<img src="${q.promptPhoto}" class="q-photo" style="max-height:110px;" alt="" />` : ''}
                 <div class="muted">#${q.tag || 'タグなし'}</div>
               </div>
               ${isAdmin() ? `<button type="button" onclick="deleteQuestion('${q.id}')">完全削除</button>` : ''}
@@ -680,11 +824,18 @@
       renderMath(list);
     }
 
-    window.deleteQuestion = function(id) {
+    window.deleteQuestion = async function(id) {
       if (!isAdmin()) return;
-      state.questions = state.questions.filter(q => q.id !== id);
-      saveState();
-      toast('問題を削除しました');
+      questions = questions.filter(q => q.id !== id);
+      writeLocalCache();
+      renderVault();
+      pickNextQuestion();
+      try {
+        await deleteDoc(doc(QUESTIONS_COL, id));
+        toast('問題を削除しました');
+      } catch {
+        toast('削除に失敗しました');
+      }
     };
 
     function initScratchCanvas() {
@@ -916,44 +1067,103 @@
       renderStats();
     });
 
+    document.getElementById('studySubjectFilter').addEventListener('change', pickNextQuestion);
+
     document.getElementById('toggleAnswerBtn').addEventListener('click', () => {
       document.getElementById('qAnswerBox').classList.toggle('hidden');
     });
 
+    document.getElementById('qPhotoInput').addEventListener('change', async e => {
+      const file = e.target.files[0];
+      if (!file) return;
+      try {
+        const res = await compressImageFile(file);
+        draftPromptPhoto = res.dataUrl;
+        const img = document.getElementById('qPhotoPreview');
+        img.src = draftPromptPhoto;
+        img.classList.remove('hidden');
+        document.getElementById('qPhotoInfo').textContent = `圧縮済: 約${res.kb}KB`;
+        document.getElementById('clearQPhotoBtn').classList.remove('hidden');
+      } catch {
+        toast('画像の圧縮に失敗しました');
+      }
+    });
+
+    document.getElementById('aPhotoInput').addEventListener('change', async e => {
+      const file = e.target.files[0];
+      if (!file) return;
+      try {
+        const res = await compressImageFile(file);
+        draftAnswerPhoto = res.dataUrl;
+        const img = document.getElementById('aPhotoPreview');
+        img.src = draftAnswerPhoto;
+        img.classList.remove('hidden');
+        document.getElementById('aPhotoInfo').textContent = `圧縮済: 約${res.kb}KB`;
+        document.getElementById('clearAPhotoBtn').classList.remove('hidden');
+      } catch {
+        toast('画像の圧縮に失敗しました');
+      }
+    });
+
+    document.getElementById('clearQPhotoBtn').addEventListener('click', () => {
+      draftPromptPhoto = '';
+      document.getElementById('qPhotoInput').value = '';
+      document.getElementById('qPhotoPreview').classList.add('hidden');
+      document.getElementById('qPhotoInfo').textContent = '未選択';
+      document.getElementById('clearQPhotoBtn').classList.add('hidden');
+    });
+
+    document.getElementById('clearAPhotoBtn').addEventListener('click', () => {
+      draftAnswerPhoto = '';
+      document.getElementById('aPhotoInput').value = '';
+      document.getElementById('aPhotoPreview').classList.add('hidden');
+      document.getElementById('aPhotoInfo').textContent = '未選択';
+      document.getElementById('clearAPhotoBtn').classList.add('hidden');
+    });
+
     document.getElementById('runOcrBtn').addEventListener('click', async () => {
-      const file = document.getElementById('ocrFileInput').files[0];
-      if (!file) return toast('画像を選択してください');
+      if (!draftPromptPhoto) return toast('先に問題写真を選択してください');
       if (typeof Tesseract === 'undefined') return toast('OCR読込中です');
       document.getElementById('ocrStatus').textContent = '文字認識中...';
       try {
-        const ret = await Tesseract.recognize(file, 'jpn+eng');
-        document.getElementById('newQPrompt').value = (ret.data?.text || '').trim();
+        const ret = await Tesseract.recognize(draftPromptPhoto, 'jpn+eng');
+        const txt = (ret.data?.text || '').trim();
+        if (txt) document.getElementById('newQPrompt').value = txt;
         document.getElementById('ocrStatus').textContent = '抽出完了';
       } catch {
         document.getElementById('ocrStatus').textContent = '抽出失敗';
       }
     });
 
-    document.getElementById('addQuestionBtn').addEventListener('click', () => {
+    document.getElementById('addQuestionBtn').addEventListener('click', async () => {
       const prompt = document.getElementById('newQPrompt').value.trim();
-      if (!prompt) return toast('問題文を入力してください');
-      state.questions.unshift({
+      const answer = document.getElementById('newQAnswer').value.trim();
+      if (!prompt && !draftPromptPhoto) return toast('問題文か問題写真のどちらかを入力してください');
+
+      const q = {
         id: 'q_' + Date.now(),
         subject: document.getElementById('newQSubject').value,
-        tag: document.getElementById('newQTag').value.trim() || '基本',
+        tag: document.getElementById('newQTag').value.trim() || (draftPromptPhoto ? '写真' : '基本'),
         prompt,
-        answer: document.getElementById('newQAnswer').value.trim(),
+        answer,
+        promptPhoto: draftPromptPhoto,
+        answerPhoto: draftAnswerPhoto,
         updatedAt: new Date().toISOString(),
         perUser: {
           hiroto: { perfectCount: 0, reps: 0, intervalDays: 0, dueAt: 0 },
           rina:   { perfectCount: 0, reps: 0, intervalDays: 0, dueAt: 0 }
         }
-      });
+      };
+
+      questions.unshift(q);
       document.getElementById('newQPrompt').value = '';
       document.getElementById('newQAnswer').value = '';
-      saveState();
+      document.getElementById('clearQPhotoBtn').click();
+      document.getElementById('clearAPhotoBtn').click();
+      renderVault();
       pickNextQuestion();
-      toast('問題を登録しました');
+      await saveQuestionDoc(q);
+      toast('写真付き問題を登録しました');
     });
 
     document.getElementById('useTicketBtn').addEventListener('click', () => {
@@ -1023,7 +1233,7 @@
     });
 
     document.getElementById('exportJsonBtn').addEventListener('click', () => {
-      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const blob = new Blob([JSON.stringify({ ...state, questions }, null, 2)], { type: 'application/json' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
       a.download = `study_backup_${new Date().toISOString().slice(0, 10)}.json`;
@@ -1040,6 +1250,12 @@
       try {
         const parsed = JSON.parse(await file.text());
         state = Object.assign(structuredClone(DEFAULT_STATE), parsed);
+        if (Array.isArray(parsed.questions)) {
+          questions = parsed.questions;
+          for (const q of questions) {
+            await setDoc(doc(QUESTIONS_COL, q.id), q).catch(() => {});
+          }
+        }
         saveState();
         toast('JSONを復元しました');
       } catch {

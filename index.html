@@ -1,0 +1,1056 @@
+apiKey: "AIzaSyCUn5P9RBONzCrbOkOCBTjN75x9sl46YKo"
+authDomain: "rina-hiro.firebaseapp.com"
+projectId: "rina-hiro"
+storageBucket: "rina-hiro.firebasestorage.app"
+messagingSenderId: "449782535123"
+appId: "1:449782535123:web:203c55b1e4b007cf1c5526"
+measurementId: "G-SQXEHT6YBC"
+```[span_0](start_span)[span_0](end_span)
+
+この設定を最初から組み込んだ、**Firebase（Firestore）リアルタイム同期版の完全な HTML（`index.html`）** です。
+* **GAS やスプレッドシートは不要**です。
+* 1台で問題を追加したり、勉強・お手伝い・スクラッチ・ご褒美交換をすると、**他の2台の iPad にもリアルタイムで自動反映**されます。
+* 初回起動時に Firestore が空であれば、**サンプルデータが自動で保存**されます。
+* 管理者モードに切り替えるときの PIN は `1234` です。
+
+---
+
+### Firebase（Firestore）対応版 `index.html`（完全コード）
+
+メモアプリやテキストエディタにそのまま保存し、ファイル名を **`index.html`** にして使ってください。
+
+```html
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>自主勉強＆ご褒美スクラッチ</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #f6f7f9;
+      --card: #ffffff;
+      --ink: #1f2430;
+      --muted: #6b7280;
+      --line: #e5e7eb;
+      --accent: #e11d48;
+      --accent-soft: #ffe4e6;
+      --grad: linear-gradient(135deg, #f43f5e 0%, #e11d48 55%, #be123c 100%);
+      --radius: 18px;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      padding-bottom: 88px;
+    }
+    header.topbar {
+      position: sticky; top: 0; z-index: 20;
+      background: rgba(255,255,255,0.94);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--line);
+      padding: 10px 14px;
+      display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between;
+    }
+    .brand { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 15px; }
+    .sync-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .badge {
+      font-size: 11px; font-weight: 700; padding: 4px 9px; border-radius: 999px;
+      background: #eef2f7; color: #374151;
+    }
+    .badge.ok { background: #dcfce7; color: #166534; }
+    .badge.warn { background: #fef3c7; color: #92400e; }
+    .badge.err { background: #fee2e2; color: #991b1b; }
+    button, select, input, textarea { font: inherit; color: var(--ink); }
+    button {
+      border: 1px solid var(--line); background: var(--card); border-radius: 10px;
+      padding: 7px 11px; font-size: 12px; font-weight: 700; cursor: pointer;
+    }
+    button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+    button.soft { background: var(--accent-soft); color: var(--accent); border-color: #fecdd3; }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    main { max-width: 820px; margin: 0 auto; padding: 14px; }
+    .card {
+      background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+      padding: 16px; margin-bottom: 14px; box-shadow: 0 2px 8px rgba(15,23,42,0.03);
+    }
+    .wallet-card {
+      background: var(--grad); color: #fff; border: none; border-radius: 22px;
+      padding: 20px; box-shadow: 0 12px 26px rgba(225,29,72,0.22);
+    }
+    .wallet-top { display: flex; justify-content: space-between; align-items: center; font-size: 14px; opacity: 0.95; }
+    .pts-big { font-size: 42px; font-weight: 900; margin: 8px 0 4px; letter-spacing: -0.02em; }
+    .progress-wrap { background: rgba(255,255,255,0.28); height: 10px; border-radius: 999px; overflow: hidden; margin-top: 8px; }
+    .progress-bar { height: 100%; background: #fff; border-radius: 999px; transition: width 0.25s; }
+    .grid2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+    .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    @media (max-width: 600px) { .grid3 { grid-template-columns: 1fr; } }
+    .tile {
+      background: var(--card); border: 1px solid var(--line); border-radius: 16px;
+      padding: 16px; text-align: center; font-weight: 800; cursor: pointer;
+    }
+    .tile .ico { font-size: 26px; display: block; margin-bottom: 6px; }
+    .section-title { font-size: 16px; font-weight: 800; margin: 0 0 8px; }
+    .muted { color: var(--muted); font-size: 12px; }
+    .row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid #f1f5f9; }
+    .row:last-child { border-bottom: none; }
+    .pill { font-size: 11px; padding: 2px 8px; border-radius: 999px; background: #f3f4f6; font-weight: 700; }
+    .field { margin-bottom: 10px; }
+    .field label { display: block; font-size: 12px; font-weight: 700; margin-bottom: 4px; color: #374151; }
+    .field input, .field select, .field textarea {
+      width: 100%; padding: 9px 11px; border: 1px solid var(--line); border-radius: 10px; background: #fff;
+    }
+    .field textarea { min-height: 78px; resize: vertical; }
+    .q-box {
+      background: #fafafa; border: 1px dashed #cbd5e1; border-radius: 14px;
+      padding: 16px; min-height: 96px; font-size: 17px; line-height: 1.65;
+    }
+    .scratch-wrap { position: relative; width: 100%; max-width: 420px; height: 170px; margin: 10px auto; border-radius: 16px; overflow: hidden; border: 2px dashed #f59e0b; }
+    .scratch-prize {
+      position: absolute; inset: 0; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; background: #fffbeb; font-weight: 900;
+    }
+    canvas.scratch-canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
+    .prob-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
+    .prob-chip { border: 1px solid var(--line); border-radius: 12px; padding: 8px; text-align: center; font-size: 12px; font-weight: 700; }
+    nav.bottom {
+      position: fixed; bottom: 0; left: 0; right: 0; z-index: 25;
+      background: #fff; border-top: 1px solid var(--line);
+      display: grid; grid-template-columns: repeat(6, 1fr);
+      padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
+    }
+    nav.bottom button {
+      border: none; background: transparent; padding: 4px 2px; border-radius: 10px;
+      display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 10px; color: var(--muted);
+    }
+    nav.bottom button.active { color: var(--accent); background: var(--accent-soft); }
+    nav.bottom .ico { font-size: 17px; }
+    .modal-bg {
+      position: fixed; inset: 0; background: rgba(15,23,42,0.5); z-index: 50;
+      display: none; align-items: center; justify-content: center; padding: 14px;
+    }
+    .modal-bg.open { display: flex; }
+    .modal {
+      background: #fff; border-radius: 20px; width: 100%; max-width: 520px;
+      max-height: 88vh; overflow: auto; padding: 18px;
+    }
+    .hidden { display: none !important; }
+    .toast {
+      position: fixed; bottom: 82px; left: 50%; transform: translateX(-50%);
+      background: #111827; color: #fff; padding: 9px 16px; border-radius: 999px;
+      font-size: 12px; font-weight: 700; z-index: 80; opacity: 0; transition: opacity 0.2s; pointer-events: none;
+    }
+    .toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span>📘 自主勉強＆ご褒美</span>
+      <select id="userSelect" aria-label="ユーザー切替">
+        <option value="hiroto">ヒロト（学習者1）</option>
+        <option value="rina">リナ（学習者2）</option>
+        <option value="admin">管理者</option>
+      </select>
+    </div>
+    <div class="sync-row">
+      <span id="syncBadge" class="badge warn">接続中...</span>
+      <button id="exportJsonBtn" type="button">JSON保存</button>
+      <button id="importJsonBtn" type="button">JSON読込</button>
+      <input id="jsonFileInput" type="file" accept=".json,application/json" class="hidden" />
+    </div>
+  </header>
+
+  <main>
+    <!-- ホーム -->
+    <section id="tab-home" class="tab-panel">
+      <div class="wallet-card">
+        <div class="wallet-top">
+          <span id="walletTitle">ヒロトのウォレット</span>
+          <span id="walletTotalCount">累計 0 回</span>
+        </div>
+        <div class="pts-big"><span id="walletPoints">0</span> pt</div>
+        <div id="nextScratchText" style="font-size:13px;font-weight:700;">次のスクラッチまで あと 5 回！</div>
+        <div class="progress-wrap"><div id="scratchProgress" class="progress-bar" style="width:0%"></div></div>
+      </div>
+
+      <div class="card" style="margin-top:12px;">
+        <div class="row">
+          <div>
+            <div style="font-weight:800;">🎟 スクラッチチケット</div>
+            <div class="muted" id="ticketRuleText">勉強・お手伝い 5回ごとに1枚もらえるよ</div>
+          </div>
+          <div style="font-size:22px;font-weight:900;color:var(--accent);"><span id="ticketCount">0</span> 枚</div>
+        </div>
+      </div>
+
+      <div class="grid2">
+        <div class="tile" onclick="switchTab('study')"><span class="ico">✏️</span>自主勉強を始める</div>
+        <div class="tile" onclick="switchTab('rewards')"><span class="ico">🎁</span>ご褒美と交換</div>
+      </div>
+    </section>
+
+    <!-- 勉強（忘却曲線） -->
+    <section id="tab-study" class="tab-panel hidden">
+      <div class="card">
+        <div class="row" style="padding-top:0;">
+          <div>
+            <div class="section-title">忘却曲線トレーニング</div>
+            <div class="muted">「完璧」3回で保管庫へ移動します（LaTeX数式 `$x^2$` 対応）</div>
+          </div>
+          <select id="studySubjectFilter">
+            <option value="ALL">全教科</option>
+          </select>
+        </div>
+
+        <div id="studyEmpty" class="muted" style="padding:18px 0;">出題できる問題がありません。「問題追加」から登録してください。</div>
+        <div id="studyCard" class="hidden">
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
+            <span id="qSubjectPill" class="pill">数学</span>
+            <span id="qTagPill" class="pill">#公式</span>
+            <span id="qPerfPill" class="pill">完璧 0/3</span>
+          </div>
+          <div id="qPromptView" class="q-box"></div>
+          <div style="margin-top:10px;">
+            <button id="toggleAnswerBtn" type="button">答えを見る</button>
+          </div>
+          <div id="qAnswerBox" class="q-box hidden" style="margin-top:8px;background:#f0fdf4;border-color:#86efac;"></div>
+          <div class="grid3" style="margin-top:12px;">
+            <button type="button" class="soft" onclick="rateQuestion('again')">もう一回<br><span class="muted">すぐ再出題</span></button>
+            <button type="button" onclick="rateQuestion('good')">まあまあ<br><span class="muted">少し間隔あけ</span></button>
+            <button type="button" class="primary" onclick="rateQuestion('perfect')">完璧<br><span style="font-size:11px;opacity:0.9;">間隔拡大・3回で保管庫</span></button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="section-title">問題追加（写真・OCR・直接入力）</div>
+        <div class="grid2">
+          <div class="field">
+            <label>教科（中学全9教科）</label>
+            <select id="newQSubject"></select>
+          </div>
+          <div class="field">
+            <label>タグ（カンマ区切り可）</label>
+            <input id="newQTag" placeholder="例: 一次関数, テスト範囲" />
+          </div>
+        </div>
+        <div class="field">
+          <label>画像から文字抽出（容量節約のためテキスト化）</label>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <input id="ocrFileInput" type="file" accept="image/*" capture="environment" style="max-width:260px;" />
+            <button id="runOcrBtn" type="button">文字を抽出</button>
+            <span id="ocrStatus" class="muted"></span>
+          </div>
+        </div>
+        <div class="field">
+          <label>問題文（数式は `$...$` で記述可能）</label>
+          <textarea id="newQPrompt" placeholder="例: 二次方程式の解の公式は $x = \frac{-b \pm \sqrt{b^2-4ac}}{2a}$"></textarea>
+        </div>
+        <div class="field">
+          <label>答え・解説</label>
+          <textarea id="newQAnswer" placeholder="答えやポイントを入力"></textarea>
+        </div>
+        <button id="addQuestionBtn" type="button" class="primary">問題を登録（リアルタイム共有）</button>
+      </div>
+    </section>
+
+    <!-- 保管庫 -->
+    <section id="tab-vault" class="tab-panel hidden">
+      <div class="card">
+        <div class="section-title">保管庫（「完璧」3回達成）</div>
+        <div class="muted">カテゴリ別に整理されます。学習者画面では完全削除が非表示です。</div>
+        <div id="vaultList" style="margin-top:10px;"></div>
+      </div>
+    </section>
+
+    <!-- スクラッチ＆お手伝い -->
+    <section id="tab-scratch" class="tab-panel hidden">
+      <div class="card">
+        <div class="section-title">🎟 スクラッチチャンス</div>
+        <div class="muted">指で銀色部分をこすってボーナスptをゲット！</div>
+        <div class="scratch-wrap">
+          <div class="scratch-prize">
+            <div style="font-size:13px;color:#92400e;">今回の当たり</div>
+            <div id="scratchPrizeText" style="font-size:34px;color:#e11d48;">? pt</div>
+          </div>
+          <canvas id="scratchCanvas" class="scratch-canvas"></canvas>
+        </div>
+        <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
+          <button id="useTicketBtn" type="button" class="primary">チケットを1枚使う</button>
+          <button id="confirmScratchBtn" type="button" class="soft" disabled>結果を確定</button>
+        </div>
+        <div id="probDisplay" class="prob-grid"></div>
+
+        <div id="adminScratchEditor" class="hidden" style="margin-top:14px;padding-top:12px;border-top:1px solid var(--line);">
+          <div style="font-weight:800;margin-bottom:6px;">管理者設定：チャンス間隔＆当選確率（合計100%）</div>
+          <div class="field">
+            <label>スクラッチがもらえる回数（例: 5）</label>
+            <input id="cfgEveryN" type="number" min="1" max="50" />
+          </div>
+          <div id="cfgProbInputs" class="grid3"></div>
+          <button id="saveScratchCfgBtn" type="button" class="primary" style="margin-top:8px;">スクラッチ設定を保存</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="row" style="padding-top:0;">
+          <div class="section-title" style="margin:0;">🧹 お手伝い・勉強ポイント一覧</div>
+          <button id="addChoreBtn" type="button" class="hidden">+ 追加</button>
+        </div>
+        <div id="choreList"></div>
+      </div>
+    </section>
+
+    <!-- ご褒美 -->
+    <section id="tab-rewards" class="tab-panel hidden">
+      <div class="card">
+        <div class="row" style="padding-top:0;">
+          <div>
+            <div class="section-title" style="margin:0;">🎁 ご褒美と交換</div>
+            <div class="muted">現在の残高: <strong id="rewardBalance">0</strong> pt</div>
+          </div>
+          <button id="addRewardBtn" type="button" class="hidden">+ 追加</button>
+        </div>
+        <div id="rewardList"></div>
+      </div>
+    </section>
+
+    <!-- 成績・履歴 -->
+    <section id="tab-stats" class="tab-panel hidden">
+      <div class="card">
+        <div class="row" style="padding-top:0;">
+          <div class="section-title" style="margin:0;">📊 成績・こなした量</div>
+          <select id="statsTargetSelect" class="hidden">
+            <option value="hiroto">ヒロト</option>
+            <option value="rina">リナ</option>
+          </select>
+        </div>
+        <canvas id="statsChart" height="190"></canvas>
+      </div>
+      <div class="card">
+        <div class="section-title">💡 もう5点伸ばすワンポイントアドバイス</div>
+        <div id="adviceList"></div>
+      </div>
+      <div class="card">
+        <div class="section-title">🕒 履歴</div>
+        <div id="historyList"></div>
+      </div>
+    </section>
+  </main>
+
+  <nav class="bottom">
+    <button type="button" data-tab="home" class="active"><span class="ico">🏠</span>ホーム</button>
+    <button type="button" data-tab="study"><span class="ico">✏️</span>勉強</button>
+    <button type="button" data-tab="vault"><span class="ico">📦</span>保管庫</button>
+    <button type="button" data-tab="scratch"><span class="ico">🎟</span>スクラッチ</button>
+    <button type="button" data-tab="rewards"><span class="ico">🎁</span>ご褒美</button>
+    <button type="button" data-tab="stats"><span class="ico">📈</span>成績</button>
+  </nav>
+
+  <!-- ご褒美/お手伝い編集モーダル -->
+  <div id="editModal" class="modal-bg">
+    <div class="modal">
+      <div class="row" style="padding-top:0;">
+        <div id="editModalTitle" class="section-title" style="margin:0;">編集</div>
+        <button type="button" onclick="closeModal('editModal')">閉じる</button>
+      </div>
+      <div class="field">
+        <label>内容</label>
+        <input id="editTitleInput" />
+      </div>
+      <div class="field">
+        <label>ポイント</label>
+        <input id="editPointsInput" type="number" />
+      </div>
+      <button id="saveEditBtn" type="button" class="primary">保存</button>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
+    import {
+      getFirestore, doc, setDoc, onSnapshot
+    } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyCUn5P9RBONzCrbOkOCBTjN75x9sl46YKo",
+      authDomain: "rina-hiro.firebaseapp.com",
+      projectId: "rina-hiro",
+      storageBucket: "rina-hiro.firebasestorage.app",
+      messagingSenderId: "449782535123",
+      appId: "1:449782535123:web:203c55b1e4b007cf1c5526",
+      measurementId: "G-SQXEHT6YBC"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+    const STATE_DOC = doc(db, "studyApp", "sharedState");
+
+    const SUBJECTS = ['国語','社会','数学','理科','英語','音楽','美術','保健体育','技術・家庭'];
+    const ADMIN_PIN = '1234';
+    const STORAGE_KEY = 'study_scratch_fb_cache_v1';
+
+    const DEFAULT_STATE = {
+      updatedAt: new Date().toISOString(),
+      users: {
+        hiroto: { name: 'ヒロト', points: 120, totalCount: 6, tickets: 1, progressInCycle: 1, stats: { '数学': { attempts: 4, correct: 3 }, '理科': { attempts: 2, correct: 2 } } },
+        rina:   { name: 'リナ',   points: 95,  totalCount: 5, tickets: 1, progressInCycle: 0, stats: { '英語': { attempts: 3, correct: 2 }, '社会': { attempts: 2, correct: 1 } } }
+      },
+      scratchConfig: {
+        everyN: 5,
+        probs: [
+          { pts: 5, pct: 60 },
+          { pts: 10, pct: 10 },
+          { pts: 20, pct: 10 },
+          { pts: 30, pct: 10 },
+          { pts: 40, pct: 5 },
+          { pts: 50, pct: 5 }
+        ]
+      },
+      questions: [
+        {
+          id: 'q1', subject: '数学', tag: '公式',
+          prompt: '二次方程式 $ax^2+bx+c=0$ の解の公式は？',
+          answer: '$x = \\frac{-b \\pm \\sqrt{b^2-4ac}}{2a}$',
+          updatedAt: new Date().toISOString(),
+          perUser: {
+            hiroto: { perfectCount: 1, reps: 2, intervalDays: 2, dueAt: Date.now() + 86400000 },
+            rina:   { perfectCount: 0, reps: 1, intervalDays: 0, dueAt: 0 }
+          }
+        },
+        {
+          id: 'q2', subject: '理科', tag: '化学',
+          prompt: '水の電気分解で陰極に発生する気体は？',
+          answer: '水素（$H_2$）',
+          updatedAt: new Date().toISOString(),
+          perUser: {
+            hiroto: { perfectCount: 3, reps: 3, intervalDays: 10, dueAt: Date.now() + 864000000 },
+            rina:   { perfectCount: 1, reps: 1, intervalDays: 2, dueAt: Date.now() + 86400000 }
+          }
+        }
+      ],
+      chores: [
+        { id: 'c1', title: 'お風呂そうじ', points: 15, updatedAt: new Date().toISOString() },
+        { id: 'c2', title: '靴そろえ', points: 5, updatedAt: new Date().toISOString() },
+        { id: 'c3', title: '食器かたづけ', points: 10, updatedAt: new Date().toISOString() },
+        { id: 'c4', title: '洗濯物たたみ', points: 40, updatedAt: new Date().toISOString() },
+        { id: 'c5', title: 'ゴミ出し', points: 10, updatedAt: new Date().toISOString() }
+      ],
+      rewards: [
+        { id: 'r1', title: 'お菓子（200円まで）', points: 200, updatedAt: new Date().toISOString() },
+        { id: 'r2', title: 'ゲーム30分', points: 100, updatedAt: new Date().toISOString() },
+        { id: 'r3', title: '晩ご飯リクエスト', points: 200, updatedAt: new Date().toISOString() },
+        { id: 'r4', title: 'クレーンゲーム1回', points: 300, updatedAt: new Date().toISOString() }
+      ],
+      history: [
+        { id: 'h_seed_1', user: 'hiroto', type: 'study', label: '数学演習（サンプル）', points: 10, timestamp: new Date().toISOString() }
+      ]
+    };
+
+    let state = loadLocalCache();
+    let currentRole = 'hiroto';
+    let adminUnlocked = false;
+    let currentQuestionId = null;
+    let pendingScratchPrize = null;
+    let scratchIsDrawing = false;
+    let statsChart = null;
+    let editTarget = null;
+
+    function loadLocalCache() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return structuredClone(DEFAULT_STATE);
+        return Object.assign(structuredClone(DEFAULT_STATE), JSON.parse(raw));
+      } catch {
+        return structuredClone(DEFAULT_STATE);
+      }
+    }
+
+    function setSyncBadge(text, cls = '') {
+      const el = document.getElementById('syncBadge');
+      el.textContent = text;
+      el.className = 'badge ' + cls;
+    }
+
+    function toast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(toast._t);
+      toast._t = setTimeout(() => el.classList.remove('show'), 2200);
+    }
+
+    async function saveState() {
+      state.updatedAt = new Date().toISOString();
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      renderAll();
+      try {
+        setSyncBadge('保存中...', 'warn');
+        await setDoc(STATE_DOC, state);
+        setSyncBadge('リアルタイム同期済', 'ok');
+      } catch (err) {
+        console.error(err);
+        setSyncBadge('同期エラー', 'err');
+        toast('クラウド保存に失敗しました');
+      }
+    }
+
+    function startRealtimeSync() {
+      onSnapshot(STATE_DOC, (snap) => {
+        if (snap.exists()) {
+          state = Object.assign(structuredClone(DEFAULT_STATE), snap.data());
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+          renderAll();
+          if (!document.getElementById('tab-study').classList.contains('hidden')) pickNextQuestion();
+          if (!document.getElementById('tab-stats').classList.contains('hidden')) renderStats();
+          setSyncBadge('リアルタイム同期済', 'ok');
+        } else {
+          // 初回のみサンプルデータを自動作成
+          setDoc(STATE_DOC, state)
+            .then(() => setSyncBadge('初期データ作成済', 'ok'))
+            .catch(() => setSyncBadge('同期エラー', 'err'));
+        }
+      }, (err) => {
+        console.error(err);
+        setSyncBadge('接続エラー', 'err');
+      });
+    }
+
+    function activeLearnerId() {
+      if (currentRole === 'admin') {
+        return document.getElementById('statsTargetSelect').value || 'hiroto';
+      }
+      return currentRole;
+    }
+
+    function isAdmin() {
+      return currentRole === 'admin' && adminUnlocked;
+    }
+
+    function renderMath(el) {
+      if (!el || typeof renderMathInElement !== 'function') return;
+      renderMathInElement(el, {
+        delimiters: [
+          { left: '$$', right: '$$', display: true },
+          { left: '$', right: '$', display: false }
+        ],
+        throwOnError: false
+      });
+    }
+
+    window.switchTab = function(tab) {
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+      document.getElementById('tab-' + tab).classList.remove('hidden');
+      document.querySelectorAll('nav.bottom button').forEach(b => {
+        b.classList.toggle('active', b.dataset.tab === tab);
+      });
+      if (tab === 'study') pickNextQuestion();
+      if (tab === 'scratch') initScratchCanvas();
+      if (tab === 'stats') renderStats();
+    };
+
+    window.closeModal = function(id) {
+      document.getElementById(id).classList.remove('open');
+    };
+
+    function awardActivity(userId, label, pts, type = 'study') {
+      const u = state.users[userId];
+      if (!u) return;
+      u.points = (u.points || 0) + pts;
+      u.totalCount = (u.totalCount || 0) + 1;
+      u.progressInCycle = (u.progressInCycle || 0) + 1;
+      const everyN = Math.max(1, Number(state.scratchConfig.everyN || 5));
+      if (u.progressInCycle >= everyN) {
+        const gained = Math.floor(u.progressInCycle / everyN);
+        u.tickets = (u.tickets || 0) + gained;
+        u.progressInCycle = u.progressInCycle % everyN;
+        toast(`🎟 スクラッチチケットが ${gained} 枚増えたよ！`);
+      }
+      state.history.unshift({
+        id: 'h_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        user: userId, type, label, points: pts, timestamp: new Date().toISOString()
+      });
+      state.history = state.history.slice(0, 200);
+    }
+
+    function pickNextQuestion() {
+      const uid = activeLearnerId();
+      const subj = document.getElementById('studySubjectFilter').value;
+      const now = Date.now();
+      const candidates = (state.questions || []).filter(q => {
+        if (subj !== 'ALL' && q.subject !== subj) return false;
+        const pu = (q.perUser && q.perUser[uid]) || { perfectCount: 0, dueAt: 0 };
+        return pu.perfectCount < 3;
+      });
+
+      const emptyEl = document.getElementById('studyEmpty');
+      const cardEl = document.getElementById('studyCard');
+      if (!candidates.length) {
+        emptyEl.classList.remove('hidden');
+        cardEl.classList.add('hidden');
+        currentQuestionId = null;
+        return;
+      }
+      emptyEl.classList.add('hidden');
+      cardEl.classList.remove('hidden');
+
+      candidates.sort((a, b) => {
+        const pa = (a.perUser?.[uid]?.dueAt || 0);
+        const pb = (b.perUser?.[uid]?.dueAt || 0);
+        const dueA = pa <= now ? 0 : 1;
+        const dueB = pb <= now ? 0 : 1;
+        if (dueA !== dueB) return dueA - dueB;
+        return pa - pb;
+      });
+
+      const q = candidates[0];
+      currentQuestionId = q.id;
+      const pu = q.perUser?.[uid] || { perfectCount: 0 };
+      document.getElementById('qSubjectPill').textContent = q.subject;
+      document.getElementById('qTagPill').textContent = '#' + (q.tag || 'タグなし');
+      document.getElementById('qPerfPill').textContent = `完璧 ${pu.perfectCount || 0}/3`;
+      document.getElementById('qPromptView').textContent = q.prompt;
+      document.getElementById('qAnswerBox').textContent = q.answer || '（答え未入力）';
+      document.getElementById('qAnswerBox').classList.add('hidden');
+      renderMath(document.getElementById('qPromptView'));
+      renderMath(document.getElementById('qAnswerBox'));
+    }
+
+    window.rateQuestion = function(rating) {
+      if (!currentQuestionId) return;
+      const uid = currentRole === 'admin' ? 'hiroto' : currentRole;
+      const q = state.questions.find(x => x.id === currentQuestionId);
+      if (!q) return;
+      q.perUser = q.perUser || {};
+      const pu = q.perUser[uid] || { perfectCount: 0, reps: 0, intervalDays: 0, dueAt: 0 };
+      pu.reps = (pu.reps || 0) + 1;
+
+      state.users[uid].stats = state.users[uid].stats || {};
+      const stats = state.users[uid].stats[q.subject] || { attempts: 0, correct: 0 };
+      stats.attempts += 1;
+
+      if (rating === 'again') {
+        pu.perfectCount = 0;
+        pu.intervalDays = 0;
+        pu.dueAt = Date.now() + 60 * 1000;
+      } else if (rating === 'good') {
+        pu.intervalDays = Math.max(1, (pu.intervalDays || 1) * 1.5);
+        pu.dueAt = Date.now() + pu.intervalDays * 86400000;
+        stats.correct += 1;
+      } else {
+        pu.perfectCount = (pu.perfectCount || 0) + 1;
+        pu.intervalDays = Math.max(3, (pu.intervalDays || 1) * 2.5);
+        pu.dueAt = Date.now() + pu.intervalDays * 86400000;
+        stats.correct += 1;
+      }
+      state.users[uid].stats[q.subject] = stats;
+      q.perUser[uid] = pu;
+      q.updatedAt = new Date().toISOString();
+
+      awardActivity(uid, `${q.subject}演習（${rating}）`, rating === 'perfect' ? 10 : 5, 'study');
+      saveState();
+      pickNextQuestion();
+    };
+
+    function renderVault() {
+      const uid = activeLearnerId();
+      const list = document.getElementById('vaultList');
+      const vaulted = (state.questions || []).filter(q => (q.perUser?.[uid]?.perfectCount || 0) >= 3);
+      if (!vaulted.length) {
+        list.innerHTML = '<div class="muted">まだ保管庫に入った問題はありません。</div>';
+        return;
+      }
+      const grouped = {};
+      vaulted.forEach(q => {
+        grouped[q.subject] = grouped[q.subject] || [];
+        grouped[q.subject].push(q);
+      });
+      list.innerHTML = Object.keys(grouped).map(subj => `
+        <div style="margin-top:12px;">
+          <div style="font-weight:800;margin-bottom:6px;">${subj}（${grouped[subj].length}）</div>
+          ${grouped[subj].map(q => `
+            <div class="row">
+              <div>
+                <div>${q.prompt}</div>
+                <div class="muted">#${q.tag || 'タグなし'}</div>
+              </div>
+              ${isAdmin() ? `<button type="button" onclick="deleteQuestion('${q.id}')">完全削除</button>` : ''}
+            </div>
+          `).join('')}
+        </div>
+      `).join('');
+      renderMath(list);
+    }
+
+    window.deleteQuestion = function(id) {
+      if (!isAdmin()) return;
+      state.questions = state.questions.filter(q => q.id !== id);
+      saveState();
+      toast('問題を削除しました');
+    };
+
+    function initScratchCanvas() {
+      const canvas = document.getElementById('scratchCanvas');
+      const ctx = canvas.getContext('2d');
+      canvas.width = canvas.clientWidth || 380;
+      canvas.height = canvas.clientHeight || 170;
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = '#334155';
+      ctx.font = 'bold 20px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('ここをこすって pt をゲット！', canvas.width / 2, canvas.height / 2 + 7);
+
+      const getPos = e => {
+        const rect = canvas.getBoundingClientRect();
+        const t = e.touches ? e.touches[0] : e;
+        return { x: t.clientX - rect.left, y: t.clientY - rect.top };
+      };
+      const scratch = e => {
+        if (!scratchIsDrawing || pendingScratchPrize === null) return;
+        const p = getPos(e);
+        ctx.globalCompositeOperation = 'destination-out';
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 22, 0, Math.PI * 2);
+        ctx.fill();
+        document.getElementById('confirmScratchBtn').disabled = false;
+      };
+      canvas.onpointerdown = e => { scratchIsDrawing = true; scratch(e); };
+      canvas.onpointermove = scratch;
+      window.addEventListener('pointerup', () => { scratchIsDrawing = false; });
+    }
+
+    function drawPrizeByProb() {
+      const r = Math.random() * 100;
+      let acc = 0;
+      for (const item of state.scratchConfig.probs) {
+        acc += Number(item.pct || 0);
+        if (r <= acc) return Number(item.pts || 5);
+      }
+      return 5;
+    }
+
+    function renderScratchSection() {
+      const probs = state.scratchConfig.probs;
+      document.getElementById('probDisplay').innerHTML = probs.map(p =>
+        `<div class="prob-chip">${p.pts} pt　${p.pct}%</div>`
+      ).join('');
+      const editor = document.getElementById('adminScratchEditor');
+      editor.classList.toggle('hidden', !isAdmin());
+      if (isAdmin()) {
+        document.getElementById('cfgEveryN').value = state.scratchConfig.everyN || 5;
+        document.getElementById('cfgProbInputs').innerHTML = probs.map((p, idx) => `
+          <div class="field">
+            <label>${p.pts}pt 確率(%)</label>
+            <input type="number" min="0" max="100" data-prob-idx="${idx}" value="${p.pct}" />
+          </div>
+        `).join('');
+      }
+    }
+
+    function renderChoresAndRewards() {
+      const uid = currentRole === 'admin' ? 'hiroto' : currentRole;
+      const u = state.users[uid];
+      document.getElementById('addChoreBtn').classList.toggle('hidden', !isAdmin());
+      document.getElementById('addRewardBtn').classList.toggle('hidden', !isAdmin());
+      document.getElementById('rewardBalance').textContent = u.points;
+
+      document.getElementById('choreList').innerHTML = state.chores.map(c => `
+        <div class="row">
+          <div><strong>${c.title}</strong> <span class="pill">+${c.points} pt</span></div>
+          <div style="display:flex;gap:6px;">
+            <button type="button" class="primary" onclick="completeChore('${c.id}')">完了</button>
+            ${isAdmin() ? `
+              <button type="button" onclick="openEdit('chore','${c.id}')">編集</button>
+              <button type="button" onclick="deleteItem('chore','${c.id}')">削除</button>
+            ` : ''}
+          </div>
+        </div>
+      `).join('');
+
+      document.getElementById('rewardList').innerHTML = state.rewards.map(r => `
+        <div class="row">
+          <div><strong>${r.title}</strong> <span class="pill">${r.points} pt</span></div>
+          <div style="display:flex;gap:6px;">
+            <button type="button" class="primary" ${u.points < r.points ? 'disabled' : ''} onclick="redeemReward('${r.id}')">交換する</button>
+            ${isAdmin() ? `
+              <button type="button" onclick="openEdit('reward','${r.id}')">編集</button>
+              <button type="button" onclick="deleteItem('reward','${r.id}')">削除</button>
+            ` : ''}
+          </div>
+        </div>
+      `).join('');
+    }
+
+    window.completeChore = function(id) {
+      const uid = currentRole === 'admin' ? 'hiroto' : currentRole;
+      const c = state.chores.find(x => x.id === id);
+      if (!c) return;
+      awardActivity(uid, 'お手伝い: ' + c.title, c.points, 'chore');
+      saveState();
+      toast(`+${c.points} pt 獲得！`);
+    };
+
+    window.redeemReward = function(id) {
+      const uid = currentRole === 'admin' ? 'hiroto' : currentRole;
+      const r = state.rewards.find(x => x.id === id);
+      const u = state.users[uid];
+      if (!r || u.points < r.points) return;
+      u.points -= r.points;
+      state.history.unshift({
+        id: 'h_' + Date.now(), user: uid, type: 'reward',
+        label: '交換: ' + r.title, points: -r.points, timestamp: new Date().toISOString()
+      });
+      saveState();
+      toast(`「${r.title}」と交換しました！`);
+    };
+
+    window.openEdit = function(kind, id) {
+      if (!isAdmin()) return;
+      const arr = kind === 'chore' ? state.chores : state.rewards;
+      const item = arr.find(x => x.id === id);
+      if (!item) return;
+      editTarget = { kind, id };
+      document.getElementById('editModalTitle').textContent = kind === 'chore' ? 'お手伝い編集' : 'ご褒美編集';
+      document.getElementById('editTitleInput').value = item.title;
+      document.getElementById('editPointsInput').value = item.points;
+      document.getElementById('editModal').classList.add('open');
+    };
+
+    window.deleteItem = function(kind, id) {
+      if (!isAdmin()) return;
+      if (kind === 'chore') state.chores = state.chores.filter(x => x.id !== id);
+      else state.rewards = state.rewards.filter(x => x.id !== id);
+      saveState();
+    };
+
+    function renderStats() {
+      const targetSel = document.getElementById('statsTargetSelect');
+      targetSel.classList.toggle('hidden', currentRole !== 'admin');
+      const uid = activeLearnerId();
+      const u = state.users[uid];
+      const rates = SUBJECTS.map(s => {
+        const st = u.stats?.[s] || { attempts: 0, correct: 0 };
+        return st.attempts ? Math.round((st.correct / st.attempts) * 100) : 0;
+      });
+      const ctx = document.getElementById('statsChart').getContext('2d');
+      if (statsChart) statsChart.destroy();
+      statsChart = new Chart(ctx, {
+        type: 'bar',
+        data: { labels: SUBJECTS, datasets: [{ label: `${u.name} 正答率(%)`, data: rates }] },
+        options: { scales: { y: { beginAtZero: true, max: 100 } } }
+      });
+
+      document.getElementById('adviceList').innerHTML = SUBJECTS.map((s, i) => {
+        const r = rates[i];
+        const tip = r >= 80 ? '応用問題と時間配分を意識してあと5点！'
+          : r >= 50 ? '間違えた問題の解説を声に出して復習しよう。'
+          : 'まずは基本語句・公式のカードから毎日3問！';
+        return `<div class="row"><div><strong>${s}</strong>（${r}%）</div><div class="muted">${tip}</div></div>`;
+      }).join('');
+
+      const hist = (state.history || []).filter(h => currentRole === 'admin' || h.user === uid).slice(0, 30);
+      document.getElementById('historyList').innerHTML = hist.length
+        ? hist.map(h => `<div class="row"><div><span class="pill">${h.user}</span> ${h.label}</div><strong>${h.points >= 0 ? '+' : ''}${h.points} pt</strong></div>`).join('')
+        : '<div class="muted">履歴はまだありません。</div>';
+    }
+
+    function renderAll() {
+      const uid = activeLearnerId();
+      const u = state.users[uid];
+      const everyN = Math.max(1, Number(state.scratchConfig.everyN || 5));
+      document.getElementById('walletTitle').textContent = `${u.name}のウォレット`;
+      document.getElementById('walletTotalCount').textContent = `累計 ${u.totalCount || 0} 回`;
+      document.getElementById('walletPoints').textContent = u.points || 0;
+      document.getElementById('ticketCount').textContent = u.tickets || 0;
+      document.getElementById('ticketRuleText').textContent = `勉強・お手伝い ${everyN}回ごとに1枚もらえるよ`;
+      const rem = Math.max(0, everyN - (u.progressInCycle || 0));
+      document.getElementById('nextScratchText').textContent = `次のスクラッチまで あと ${rem} 回！`;
+      document.getElementById('scratchProgress').style.width = `${Math.min(100, ((u.progressInCycle || 0) / everyN) * 100)}%`;
+
+      renderVault();
+      renderScratchSection();
+      renderChoresAndRewards();
+    }
+
+    // 初期化
+    const subjSel = document.getElementById('newQSubject');
+    const filterSel = document.getElementById('studySubjectFilter');
+    SUBJECTS.forEach(s => {
+      subjSel.add(new Option(s, s));
+      filterSel.add(new Option(s, s));
+    });
+
+    document.querySelectorAll('nav.bottom button').forEach(b => {
+      b.addEventListener('click', () => window.switchTab(b.dataset.tab));
+    });
+
+    document.getElementById('userSelect').addEventListener('change', e => {
+      const val = e.target.value;
+      if (val === 'admin' && !adminUnlocked) {
+        const pin = prompt('管理者PINを入力してください（初期: 1234）');
+        if (pin !== ADMIN_PIN) {
+          toast('PINが違います');
+          e.target.value = currentRole;
+          return;
+        }
+        adminUnlocked = true;
+      }
+      currentRole = val;
+      renderAll();
+      pickNextQuestion();
+    });
+
+    document.getElementById('statsTargetSelect').addEventListener('change', () => {
+      renderAll();
+      renderStats();
+    });
+
+    document.getElementById('toggleAnswerBtn').addEventListener('click', () => {
+      document.getElementById('qAnswerBox').classList.toggle('hidden');
+    });
+
+    document.getElementById('runOcrBtn').addEventListener('click', async () => {
+      const file = document.getElementById('ocrFileInput').files[0];
+      if (!file) return toast('画像を選択してください');
+      if (typeof Tesseract === 'undefined') return toast('OCR読込中です');
+      document.getElementById('ocrStatus').textContent = '文字認識中...';
+      try {
+        const ret = await Tesseract.recognize(file, 'jpn+eng');
+        document.getElementById('newQPrompt').value = (ret.data?.text || '').trim();
+        document.getElementById('ocrStatus').textContent = '抽出完了';
+      } catch {
+        document.getElementById('ocrStatus').textContent = '抽出失敗';
+      }
+    });
+
+    document.getElementById('addQuestionBtn').addEventListener('click', () => {
+      const prompt = document.getElementById('newQPrompt').value.trim();
+      if (!prompt) return toast('問題文を入力してください');
+      state.questions.unshift({
+        id: 'q_' + Date.now(),
+        subject: document.getElementById('newQSubject').value,
+        tag: document.getElementById('newQTag').value.trim() || '基本',
+        prompt,
+        answer: document.getElementById('newQAnswer').value.trim(),
+        updatedAt: new Date().toISOString(),
+        perUser: {
+          hiroto: { perfectCount: 0, reps: 0, intervalDays: 0, dueAt: 0 },
+          rina:   { perfectCount: 0, reps: 0, intervalDays: 0, dueAt: 0 }
+        }
+      });
+      document.getElementById('newQPrompt').value = '';
+      document.getElementById('newQAnswer').value = '';
+      saveState();
+      pickNextQuestion();
+      toast('問題を登録しました');
+    });
+
+    document.getElementById('useTicketBtn').addEventListener('click', () => {
+      const uid = currentRole === 'admin' ? 'hiroto' : currentRole;
+      const u = state.users[uid];
+      if ((u.tickets || 0) <= 0) return toast('チケットがありません');
+      u.tickets -= 1;
+      pendingScratchPrize = drawPrizeByProb();
+      document.getElementById('scratchPrizeText').textContent = `${pendingScratchPrize} pt`;
+      initScratchCanvas();
+      saveState();
+    });
+
+    document.getElementById('confirmScratchBtn').addEventListener('click', () => {
+      if (pendingScratchPrize === null) return;
+      const uid = currentRole === 'admin' ? 'hiroto' : currentRole;
+      state.users[uid].points = (state.users[uid].points || 0) + pendingScratchPrize;
+      state.history.unshift({
+        id: 'h_' + Date.now(), user: uid, type: 'scratch',
+        label: 'スクラッチ当たり', points: pendingScratchPrize, timestamp: new Date().toISOString()
+      });
+      toast(`🎉 ${pendingScratchPrize} pt 当たり！`);
+      pendingScratchPrize = null;
+      document.getElementById('confirmScratchBtn').disabled = true;
+      saveState();
+    });
+
+    document.getElementById('saveScratchCfgBtn').addEventListener('click', () => {
+      if (!isAdmin()) return;
+      const everyN = Math.max(1, Number(document.getElementById('cfgEveryN').value || 5));
+      const inputs = document.querySelectorAll('[data-prob-idx]');
+      let sum = 0;
+      const nextProbs = state.scratchConfig.probs.map((p, idx) => {
+        const pct = Math.max(0, Number(inputs[idx]?.value ?? p.pct));
+        sum += pct;
+        return { pts: p.pts, pct };
+      });
+      if (sum !== 100) return toast(`確率の合計を100%にしてください（現在 ${sum}%）`);
+      state.scratchConfig = { everyN, probs: nextProbs };
+      saveState();
+      toast('スクラッチ設定を保存しました');
+    });
+
+    document.getElementById('addChoreBtn').addEventListener('click', () => {
+      if (!isAdmin()) return;
+      state.chores.push({ id: 'c_' + Date.now(), title: '新しいお手伝い', points: 10, updatedAt: new Date().toISOString() });
+      saveState();
+    });
+
+    document.getElementById('addRewardBtn').addEventListener('click', () => {
+      if (!isAdmin()) return;
+      state.rewards.push({ id: 'r_' + Date.now(), title: '新しいご褒美', points: 150, updatedAt: new Date().toISOString() });
+      saveState();
+    });
+
+    document.getElementById('saveEditBtn').addEventListener('click', () => {
+      if (!editTarget || !isAdmin()) return;
+      const arr = editTarget.kind === 'chore' ? state.chores : state.rewards;
+      const item = arr.find(x => x.id === editTarget.id);
+      if (item) {
+        item.title = document.getElementById('editTitleInput').value.trim() || item.title;
+        item.points = Number(document.getElementById('editPointsInput').value || item.points);
+        item.updatedAt = new Date().toISOString();
+        saveState();
+      }
+      window.closeModal('editModal');
+    });
+
+    document.getElementById('exportJsonBtn').addEventListener('click', () => {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `study_backup_${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+    });
+
+    document.getElementById('importJsonBtn').addEventListener('click', () => {
+      document.getElementById('jsonFileInput').click();
+    });
+
+    document.getElementById('jsonFileInput').addEventListener('change', async e => {
+      const file = e.target.files[0];
+      if (!file) return;
+      try {
+        const parsed = JSON.parse(await file.text());
+        state = Object.assign(structuredClone(DEFAULT_STATE), parsed);
+        saveState();
+        toast('JSONを復元しました');
+      } catch {
+        toast('JSONの読み込みに失敗しました');
+      }
+    });
+
+    renderAll();
+    pickNextQuestion();
+    startRealtimeSync();
+  </script>
+</body>
+</html>

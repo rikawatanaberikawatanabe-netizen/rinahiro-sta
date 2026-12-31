@@ -208,6 +208,36 @@
           <button id="saveStudyPtsBtn" type="button" class="primary">解答ポイントを保存</button>
         </div>
 
+        <div id="adminQuestionManager" class="card">
+          <div class="section-title">登録済み問題の一覧・編集・削除</div>
+          <div class="muted">教科とタグで絞り込み・ソートできます。</div>
+          <div class="grid3" style="margin-top:10px;">
+            <div class="field" style="margin-bottom:0;">
+              <label>教科フィルタ</label>
+              <select id="adminQSubjectFilter">
+                <option value="ALL">全教科</option>
+              </select>
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label>タグフィルタ</label>
+              <select id="adminQTagFilter">
+                <option value="ALL">全タグ</option>
+              </select>
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label>ソート順</label>
+              <select id="adminQSort">
+                <option value="subject_asc">教科順（A→Z）</option>
+                <option value="tag_asc">タグ順（A→Z）</option>
+                <option value="tag_desc">タグ順（Z→A）</option>
+                <option value="updated_desc">更新日（新しい順）</option>
+                <option value="updated_asc">更新日（古い順）</option>
+              </select>
+            </div>
+          </div>
+          <div id="adminQuestionList" style="margin-top:10px;"></div>
+        </div>
+
         <div class="card">
           <div class="section-title">ポイントリセット</div>
           <div class="muted">対象を選んでポイント残高を 0 pt にリセットします（履歴に記録が残ります）。</div>
@@ -433,6 +463,34 @@
     </div>
   </div>
 
+  <div id="questionEditModal" class="modal-bg">
+    <div class="modal">
+      <div class="row" style="padding-top:0;">
+        <div class="section-title" style="margin:0;">問題を編集</div>
+        <button type="button" onclick="closeModal('questionEditModal')">閉じる</button>
+      </div>
+      <div class="grid2">
+        <div class="field">
+          <label>教科</label>
+          <select id="editQSubject"></select>
+        </div>
+        <div class="field">
+          <label>タグ</label>
+          <input id="editQTag" />
+        </div>
+      </div>
+      <div class="field">
+        <label>問題文</label>
+        <textarea id="editQPrompt"></textarea>
+      </div>
+      <div class="field">
+        <label>答え・解説</label>
+        <textarea id="editQAnswer"></textarea>
+      </div>
+      <button id="saveQuestionEditBtn" type="button" class="primary">変更を保存</button>
+    </div>
+  </div>
+
   <div id="toast" class="toast"></div>
 
   <script type="module">
@@ -530,6 +588,7 @@
     let adminUnlocked = false;
     let lockedRole = null;
     let currentQuestionId = null;
+    let editingQuestionId = null;
     let pendingScratchPrize = null;
     let scratchIsDrawing = false;
     let statsChart = null;
@@ -662,6 +721,7 @@
         questions = list;
         writeLocalCache();
         renderVault();
+        renderAdminQuestionManager();
         if (!document.getElementById('tab-study').classList.contains('hidden')) pickNextQuestion();
       }, (err) => {
         console.error(err);
@@ -742,6 +802,7 @@
       if (tab === 'study') pickNextQuestion();
       if (tab === 'scratch') initScratchCanvas();
       if (tab === 'stats') renderStats();
+      if (tab === 'home') renderAdminQuestionManager();
     };
 
     window.closeModal = function(id) {
@@ -768,7 +829,6 @@
       state.history = state.history.slice(0, 200);
     }
 
-    // ② 忘却曲線: 期日が来ている問題のみ表示
     function pickNextQuestion() {
       const uid = activeLearnerId();
       const subj = document.getElementById('studySubjectFilter').value;
@@ -819,7 +879,6 @@
       document.getElementById('qAnswerBox').classList.add('hidden');
     }
 
-    // ①② 解答ポイント設定を反映 ＆ 翌日 / 3日後 / 1週間後
     window.rateQuestion = async function(rating) {
       if (!currentQuestionId) return;
       ensureStudyPoints();
@@ -840,17 +899,17 @@
       if (rating === 'again') {
         pu.perfectCount = 0;
         pu.intervalDays = 1;
-        pu.dueAt = Date.now() + 1 * DAY_MS; // 翌日
+        pu.dueAt = Date.now() + 1 * DAY_MS;
         earnedPts = Number(sp.again ?? 5);
       } else if (rating === 'good') {
         pu.intervalDays = 3;
-        pu.dueAt = Date.now() + 3 * DAY_MS; // 3日後
+        pu.dueAt = Date.now() + 3 * DAY_MS;
         stats.correct += 1;
         earnedPts = Number(sp.good ?? 5);
       } else {
         pu.perfectCount = (pu.perfectCount || 0) + 1;
         pu.intervalDays = 7;
-        pu.dueAt = Date.now() + 7 * DAY_MS; // 1週間後
+        pu.dueAt = Date.now() + 7 * DAY_MS;
         stats.correct += 1;
         earnedPts = Number(sp.perfect ?? 10);
       }
@@ -862,7 +921,6 @@
       pickNextQuestion();
     };
 
-    // ④ 保管庫からの復活ボタン
     window.restoreQuestion = async function(id) {
       const uid = activeLearnerId();
       const q = questions.find(x => x.id === id);
@@ -873,6 +931,83 @@
       pickNextQuestion();
       await saveQuestionDoc(q);
       toast('問題を保管庫から復活しました');
+    };
+
+    function syncAdminTagOptions() {
+      const tagSel = document.getElementById('adminQTagFilter');
+      const current = tagSel.value || 'ALL';
+      const tags = Array.from(new Set(questions.map(q => (q.tag || '').trim()).filter(Boolean))).sort((a, b) => a.localeCompare(b, 'ja'));
+      tagSel.innerHTML = '<option value="ALL">全タグ</option>' + tags.map(t => `<option value="${t.replace(/"/g, '&quot;')}">${t}</option>`).join('');
+      if (tags.includes(current)) tagSel.value = current;
+      else tagSel.value = 'ALL';
+    }
+
+    function renderAdminQuestionManager() {
+      if (!isAdmin()) return;
+      syncAdminTagOptions();
+      const subjFilter = document.getElementById('adminQSubjectFilter').value;
+      const tagFilter = document.getElementById('adminQTagFilter').value;
+      const sortMode = document.getElementById('adminQSort').value;
+
+      let filtered = questions.filter(q => {
+        if (subjFilter !== 'ALL' && q.subject !== subjFilter) return false;
+        if (tagFilter !== 'ALL' && (q.tag || '').trim() !== tagFilter) return false;
+        return true;
+      });
+
+      filtered.sort((a, b) => {
+        if (sortMode === 'subject_asc') {
+          return (a.subject || '').localeCompare(b.subject || '', 'ja') || (a.tag || '').localeCompare(b.tag || '', 'ja');
+        }
+        if (sortMode === 'tag_asc') {
+          return (a.tag || '').localeCompare(b.tag || '', 'ja') || (a.subject || '').localeCompare(b.subject || '', 'ja');
+        }
+        if (sortMode === 'tag_desc') {
+          return (b.tag || '').localeCompare(a.tag || '', 'ja') || (a.subject || '').localeCompare(b.subject || '', 'ja');
+        }
+        if (sortMode === 'updated_asc') {
+          return (a.updatedAt || '').localeCompare(b.updatedAt || '');
+        }
+        return (b.updatedAt || '').localeCompare(a.updatedAt || '');
+      });
+
+      const list = document.getElementById('adminQuestionList');
+      if (!filtered.length) {
+        list.innerHTML = '<div class="muted" style="padding:12px 0;">該当する問題はありません。</div>';
+        return;
+      }
+
+      list.innerHTML = filtered.map(q => `
+        <div class="row">
+          <div style="min-width:0;">
+            <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:4px;">
+              <span class="pill">${q.subject}</span>
+              <span class="pill">#${q.tag || 'タグなし'}</span>
+              ${q.promptPhoto ? '<span class="pill">📷 問題写真</span>' : ''}
+              ${q.answerPhoto ? '<span class="pill">📷 解説写真</span>' : ''}
+            </div>
+            <div>${q.prompt || '（写真問題）'}</div>
+            <div class="muted">${(q.updatedAt || '').slice(0, 10)}</div>
+          </div>
+          <div style="display:flex;gap:6px;flex-shrink:0;">
+            <button type="button" onclick="openQuestionEdit('${q.id}')">編集</button>
+            <button type="button" class="soft" onclick="deleteQuestion('${q.id}')">削除</button>
+          </div>
+        </div>
+      `).join('');
+      renderMath(list);
+    }
+
+    window.openQuestionEdit = function(id) {
+      if (!isAdmin()) return;
+      const q = questions.find(x => x.id === id);
+      if (!q) return;
+      editingQuestionId = id;
+      document.getElementById('editQSubject').value = q.subject;
+      document.getElementById('editQTag').value = q.tag || '';
+      document.getElementById('editQPrompt').value = q.prompt || '';
+      document.getElementById('editQAnswer').value = q.answer || '';
+      document.getElementById('questionEditModal').classList.add('open');
     };
 
     function renderVault() {
@@ -911,9 +1046,11 @@
 
     window.deleteQuestion = async function(id) {
       if (!isAdmin()) return;
+      if (!confirm('この問題を削除しますか？')) return;
       questions = questions.filter(q => q.id !== id);
       writeLocalCache();
       renderVault();
+      renderAdminQuestionManager();
       pickNextQuestion();
       try {
         await deleteDoc(doc(QUESTIONS_COL, id));
@@ -1062,7 +1199,6 @@
       toast(`${names} のポイントをリセットしました`);
     };
 
-    // ⑦ 管理者のみ: 獲得・使用ポイント履歴を削除（元に戻す）
     window.undoHistoryItem = async function(histId) {
       if (!isAdmin()) return;
       const idx = state.history.findIndex(h => h.id === histId);
@@ -1079,7 +1215,6 @@
       toast('取り消してポイントを元に戻しました');
     };
 
-    // ③ 成績グラフのリセット・履歴の全削除・期間指定削除
     window.resetStatsGraph = async function() {
       if (!isAdmin()) return;
       const uid = activeLearnerId();
@@ -1186,6 +1321,7 @@
             <div class="muted">累計 ${lu.totalCount || 0}回 ／ 🎟 ${lu.tickets || 0}枚</div>
           </div>`;
         }).join('');
+        renderAdminQuestionManager();
       } else {
         const uid = activeLearnerId();
         const u = state.users[uid];
@@ -1208,9 +1344,13 @@
     // 初期化
     const subjSel = document.getElementById('newQSubject');
     const filterSel = document.getElementById('studySubjectFilter');
+    const adminSubjSel = document.getElementById('adminQSubjectFilter');
+    const editQSubjSel = document.getElementById('editQSubject');
     SUBJECTS.forEach(s => {
       subjSel.add(new Option(s, s));
       filterSel.add(new Option(s, s));
+      adminSubjSel.add(new Option(s, s));
+      editQSubjSel.add(new Option(s, s));
     });
 
     const params = new URLSearchParams(location.search);
@@ -1224,7 +1364,6 @@
       b.addEventListener('click', () => window.switchTab(b.dataset.tab));
     });
 
-    // ⑤ 学習者を選択している場合はユーザー固定（管理者へはPINで切替可）
     document.getElementById('userSelect').addEventListener('change', e => {
       if (lockedRole && lockedRole !== 'admin') {
         e.target.value = lockedRole;
@@ -1254,6 +1393,27 @@
       }
       renderAll();
       pickNextQuestion();
+    });
+
+    document.getElementById('adminQSubjectFilter').addEventListener('change', renderAdminQuestionManager);
+    document.getElementById('adminQTagFilter').addEventListener('change', renderAdminQuestionManager);
+    document.getElementById('adminQSort').addEventListener('change', renderAdminQuestionManager);
+
+    document.getElementById('saveQuestionEditBtn').addEventListener('click', async () => {
+      if (!isAdmin() || !editingQuestionId) return;
+      const q = questions.find(x => x.id === editingQuestionId);
+      if (!q) return;
+      q.subject = document.getElementById('editQSubject').value;
+      q.tag = document.getElementById('editQTag').value.trim() || '基本';
+      q.prompt = document.getElementById('editQPrompt').value.trim();
+      q.answer = document.getElementById('editQAnswer').value.trim();
+      writeLocalCache();
+      renderVault();
+      renderAdminQuestionManager();
+      pickNextQuestion();
+      await saveQuestionDoc(q);
+      window.closeModal('questionEditModal');
+      toast('問題を更新しました');
     });
 
     document.getElementById('saveStudyPtsBtn').addEventListener('click', async () => {
@@ -1383,6 +1543,7 @@
       document.getElementById('clearQPhotoBtn').click();
       document.getElementById('clearAPhotoBtn').click();
       renderVault();
+      renderAdminQuestionManager();
       pickNextQuestion();
       await saveQuestionDoc(q);
       toast('写真付き問題を登録しました');

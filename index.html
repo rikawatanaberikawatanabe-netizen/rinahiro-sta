@@ -154,29 +154,69 @@
 
   <main>
     <section id="tab-home" class="tab-panel">
-      <div class="wallet-card">
-        <div class="wallet-top">
-          <span id="walletTitle">ヒロトのウォレット</span>
-          <span id="walletTotalCount">累計 0 回</span>
-        </div>
-        <div class="pts-big"><span id="walletPoints">0</span> pt</div>
-        <div id="nextScratchText" style="font-size:13px;font-weight:700;">次のスクラッチまで あと 5 回！</div>
-        <div class="progress-wrap"><div id="scratchProgress" class="progress-bar" style="width:0%"></div></div>
-      </div>
-
-      <div class="card" style="margin-top:12px;">
-        <div class="row">
-          <div>
-            <div style="font-weight:800;">🎟 スクラッチチケット</div>
-            <div class="muted" id="ticketRuleText">勉強・お手伝い 5回ごとに1枚もらえるよ</div>
+      <div id="learnerHomeView">
+        <div class="wallet-card">
+          <div class="wallet-top">
+            <span id="walletTitle">ヒロトのウォレット</span>
+            <span id="walletTotalCount">累計 0 回</span>
           </div>
-          <div style="font-size:22px;font-weight:900;color:var(--accent);"><span id="ticketCount">0</span> 枚</div>
+          <div class="pts-big"><span id="walletPoints">0</span> pt</div>
+          <div id="nextScratchText" style="font-size:13px;font-weight:700;">次のスクラッチまで あと 5 回！</div>
+          <div class="progress-wrap"><div id="scratchProgress" class="progress-bar" style="width:0%"></div></div>
+        </div>
+
+        <div class="card" style="margin-top:12px;">
+          <div class="row">
+            <div>
+              <div style="font-weight:800;">🎟 スクラッチチケット</div>
+              <div class="muted" id="ticketRuleText">勉強・お手伝い 5回ごとに1枚もらえるよ</div>
+            </div>
+            <div style="font-size:22px;font-weight:900;color:var(--accent);"><span id="ticketCount">0</span> 枚</div>
+          </div>
+        </div>
+
+        <div class="grid2">
+          <div class="tile" onclick="switchTab('study')"><span class="ico">✏️</span>自主勉強を始める</div>
+          <div class="tile" onclick="switchTab('rewards')"><span class="ico">🎁</span>ご褒美と交換</div>
         </div>
       </div>
 
-      <div class="grid2">
-        <div class="tile" onclick="switchTab('study')"><span class="ico">✏️</span>自主勉強を始める</div>
-        <div class="tile" onclick="switchTab('rewards')"><span class="ico">🎁</span>ご褒美と交換</div>
+      <div id="adminHomeView" class="hidden">
+        <div class="card">
+          <div class="section-title">管理者ダッシュボード</div>
+          <div class="muted">管理者モードではポイント残高は表示されません。問題ポイントの設定や各学習者の管理ができます。</div>
+          <div id="adminLearnerSummary" class="grid2" style="margin-top:12px;"></div>
+        </div>
+
+        <div class="card">
+          <div class="section-title">① 問題解答時のポイント設定</div>
+          <div class="muted">自主勉強で問題を解答した際に付与されるポイントです。</div>
+          <div class="grid3" style="margin-top:10px;">
+            <div class="field">
+              <label>もう一回（翌日）</label>
+              <input id="cfgPtsAgain" type="number" min="0" />
+            </div>
+            <div class="field">
+              <label>まあまあ（3日後）</label>
+              <input id="cfgPtsGood" type="number" min="0" />
+            </div>
+            <div class="field">
+              <label>完璧（1週間後）</label>
+              <input id="cfgPtsPerfect" type="number" min="0" />
+            </div>
+          </div>
+          <button id="saveStudyPtsBtn" type="button" class="primary">解答ポイントを保存</button>
+        </div>
+
+        <div class="card">
+          <div class="section-title">ポイントリセット</div>
+          <div class="muted">対象を選んでポイント残高を 0 pt にリセットします（履歴に記録が残ります）。</div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
+            <button type="button" onclick="resetPoints('hiroto')">ヒロトを0pt</button>
+            <button type="button" onclick="resetPoints('rina')">リナを0pt</button>
+            <button type="button" class="soft" onclick="resetPoints('all')">2人とも0pt</button>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -185,14 +225,14 @@
         <div class="row" style="padding-top:0;">
           <div>
             <div class="section-title">忘却曲線トレーニング</div>
-            <div class="muted">「完璧」3回で保管庫へ移動します（写真・`$x^2$` 数式対応）</div>
+            <div class="muted">完璧＝1週間後（3回で保管庫）／まあまあ＝3日後／もう一回＝翌日</div>
           </div>
           <select id="studySubjectFilter">
             <option value="ALL">全教科</option>
           </select>
         </div>
 
-        <div id="studyEmpty" class="muted" style="padding:18px 0;">出題できる問題がありません。「問題追加」から登録してください。</div>
+        <div id="studyEmpty" style="padding:22px 0;text-align:center;font-weight:800;color:var(--muted);">今日できる問題はありません</div>
         <div id="studyCard" class="hidden">
           <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
             <span id="qSubjectPill" class="pill">数学</span>
@@ -209,9 +249,9 @@
             <img id="qAnswerPhoto" class="q-photo hidden" alt="解説写真" />
           </div>
           <div class="grid3" style="margin-top:12px;">
-            <button type="button" class="soft" onclick="rateQuestion('again')">もう一回<br><span class="muted">すぐ再出題</span></button>
-            <button type="button" onclick="rateQuestion('good')">まあまあ<br><span class="muted">少し間隔あけ</span></button>
-            <button type="button" class="primary" onclick="rateQuestion('perfect')">完璧<br><span style="font-size:11px;opacity:0.9;">間隔拡大・3回で保管庫</span></button>
+            <button type="button" class="soft" onclick="rateQuestion('again')">もう一回<br><span class="muted">翌日出題 (+<span id="btnPtsAgain">5</span>pt)</span></button>
+            <button type="button" onclick="rateQuestion('good')">まあまあ<br><span class="muted">3日後出題 (+<span id="btnPtsGood">5</span>pt)</span></button>
+            <button type="button" class="primary" onclick="rateQuestion('perfect')">完璧<br><span style="font-size:11px;opacity:0.9;">1週間後・3回で保管庫 (+<span id="btnPtsPerfect">10</span>pt)</span></button>
           </div>
         </div>
       </div>
@@ -272,7 +312,7 @@
     <section id="tab-vault" class="tab-panel hidden">
       <div class="card">
         <div class="section-title">保管庫（「完璧」3回達成）</div>
-        <div class="muted">カテゴリ別に整理されます。学習者画面では完全削除が非表示です。</div>
+        <div class="muted">カテゴリ別に整理されます。「復活」を押すと再びトレーニングに出題されます。</div>
         <div id="vaultList" style="margin-top:10px;"></div>
       </div>
     </section>
@@ -319,7 +359,7 @@
         <div class="row" style="padding-top:0;">
           <div>
             <div class="section-title" style="margin:0;">🎁 ご褒美と交換</div>
-            <div class="muted">現在の残高: <strong id="rewardBalance">0</strong> pt</div>
+            <div id="rewardBalanceRow" class="muted">現在の残高: <strong id="rewardBalance">0</strong> pt</div>
           </div>
           <button id="addRewardBtn" type="button" class="hidden">+ 追加</button>
         </div>
@@ -338,6 +378,23 @@
         </div>
         <canvas id="statsChart" height="190"></canvas>
       </div>
+
+      <div id="adminStatsTools" class="card hidden">
+        <div class="section-title">管理者操作：グラフ・履歴の削除とリセット</div>
+        <div class="field">
+          <label>期間指定して履歴を削除（開始日 〜 終了日）</label>
+          <div class="grid2">
+            <input id="delHistStart" type="date" />
+            <input id="delHistEnd" type="date" />
+          </div>
+          <button id="deleteHistByRangeBtn" type="button" class="soft" style="margin-top:8px;">指定期間の履歴を削除</button>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;padding-top:10px;border-top:1px solid var(--line);">
+          <button id="resetStatsGraphBtn" type="button" onclick="resetStatsGraph()">グラフ（正答率）をリセット</button>
+          <button id="resetAllHistoryBtn" type="button" class="soft" onclick="resetAllHistory()">履歴を全削除</button>
+        </div>
+      </div>
+
       <div class="card">
         <div class="section-title">💡 もう5点伸ばすワンポイントアドバイス</div>
         <div id="adviceList"></div>
@@ -401,8 +458,9 @@
 
     const SUBJECTS = ['国語','社会','数学','理科','英語','音楽','美術','保健体育','技術・家庭'];
     const ADMIN_PIN = '1234';
-    const STORAGE_KEY = 'study_scratch_fb_cache_v2';
-    const MAX_IMAGE_BYTES = 700 * 1024; // Firestore 1MB制限の安全マージン
+    const STORAGE_KEY = 'study_scratch_fb_cache_v3';
+    const MAX_IMAGE_BYTES = 700 * 1024;
+    const DAY_MS = 24 * 60 * 60 * 1000;
 
     const DEFAULT_QUESTIONS = [
       {
@@ -412,8 +470,8 @@
         promptPhoto: '', answerPhoto: '',
         updatedAt: new Date().toISOString(),
         perUser: {
-          hiroto: { perfectCount: 1, reps: 2, intervalDays: 2, dueAt: Date.now() + 86400000 },
-          rina:   { perfectCount: 0, reps: 1, intervalDays: 0, dueAt: 0 }
+          hiroto: { perfectCount: 1, reps: 2, intervalDays: 7, dueAt: 0 },
+          rina:   { perfectCount: 0, reps: 1, intervalDays: 1, dueAt: 0 }
         }
       },
       {
@@ -423,8 +481,8 @@
         promptPhoto: '', answerPhoto: '',
         updatedAt: new Date().toISOString(),
         perUser: {
-          hiroto: { perfectCount: 3, reps: 3, intervalDays: 10, dueAt: Date.now() + 864000000 },
-          rina:   { perfectCount: 1, reps: 1, intervalDays: 2, dueAt: Date.now() + 86400000 }
+          hiroto: { perfectCount: 3, reps: 3, intervalDays: 7, dueAt: Date.now() + 7 * DAY_MS },
+          rina:   { perfectCount: 1, reps: 1, intervalDays: 3, dueAt: 0 }
         }
       }
     ];
@@ -435,6 +493,7 @@
         hiroto: { name: 'ヒロト', points: 120, totalCount: 6, tickets: 1, progressInCycle: 1, stats: { '数学': { attempts: 4, correct: 3 }, '理科': { attempts: 2, correct: 2 } } },
         rina:   { name: 'リナ',   points: 95,  totalCount: 5, tickets: 1, progressInCycle: 0, stats: { '英語': { attempts: 3, correct: 2 }, '社会': { attempts: 2, correct: 1 } } }
       },
+      studyPoints: { again: 5, good: 5, perfect: 10 },
       scratchConfig: {
         everyN: 5,
         probs: [
@@ -477,6 +536,12 @@
     let editTarget = null;
     let draftPromptPhoto = '';
     let draftAnswerPhoto = '';
+
+    function ensureStudyPoints() {
+      if (!state.studyPoints) {
+        state.studyPoints = { again: 5, good: 5, perfect: 10 };
+      }
+    }
 
     function loadLocalCache() {
       try {
@@ -562,6 +627,7 @@
         if (snap.exists()) {
           const data = snap.data();
           state = Object.assign(structuredClone(DEFAULT_STATE), data);
+          ensureStudyPoints();
           if (Array.isArray(data.questions) && !questionsInitialized && questions.length === 0) {
             questions = data.questions;
           }
@@ -702,6 +768,7 @@
       state.history = state.history.slice(0, 200);
     }
 
+    // ② 忘却曲線: 期日が来ている問題のみ表示
     function pickNextQuestion() {
       const uid = activeLearnerId();
       const subj = document.getElementById('studySubjectFilter').value;
@@ -709,7 +776,8 @@
       const candidates = questions.filter(q => {
         if (subj !== 'ALL' && q.subject !== subj) return false;
         const pu = (q.perUser && q.perUser[uid]) || { perfectCount: 0, dueAt: 0 };
-        return pu.perfectCount < 3;
+        if (pu.perfectCount >= 3) return false;
+        return (pu.dueAt || 0) <= now;
       });
 
       const emptyEl = document.getElementById('studyEmpty');
@@ -723,14 +791,7 @@
       emptyEl.classList.add('hidden');
       cardEl.classList.remove('hidden');
 
-      candidates.sort((a, b) => {
-        const pa = (a.perUser?.[uid]?.dueAt || 0);
-        const pb = (b.perUser?.[uid]?.dueAt || 0);
-        const dueA = pa <= now ? 0 : 1;
-        const dueB = pb <= now ? 0 : 1;
-        if (dueA !== dueB) return dueA - dueB;
-        return pa - pb;
-      });
+      candidates.sort((a, b) => (a.perUser?.[uid]?.dueAt || 0) - (b.perUser?.[uid]?.dueAt || 0));
 
       const q = candidates[0];
       currentQuestionId = q.id;
@@ -758,9 +819,11 @@
       document.getElementById('qAnswerBox').classList.add('hidden');
     }
 
+    // ①② 解答ポイント設定を反映 ＆ 翌日 / 3日後 / 1週間後
     window.rateQuestion = async function(rating) {
       if (!currentQuestionId) return;
-      const uid = currentRole === 'admin' ? 'hiroto' : currentRole;
+      ensureStudyPoints();
+      const uid = currentRole === 'admin' ? activeLearnerId() : currentRole;
       const q = questions.find(x => x.id === currentQuestionId);
       if (!q) return;
       q.perUser = q.perUser || {};
@@ -771,26 +834,45 @@
       const stats = state.users[uid].stats[q.subject] || { attempts: 0, correct: 0 };
       stats.attempts += 1;
 
+      const sp = state.studyPoints;
+      let earnedPts = 0;
+
       if (rating === 'again') {
         pu.perfectCount = 0;
-        pu.intervalDays = 0;
-        pu.dueAt = Date.now() + 60 * 1000;
+        pu.intervalDays = 1;
+        pu.dueAt = Date.now() + 1 * DAY_MS; // 翌日
+        earnedPts = Number(sp.again ?? 5);
       } else if (rating === 'good') {
-        pu.intervalDays = Math.max(1, (pu.intervalDays || 1) * 1.5);
-        pu.dueAt = Date.now() + pu.intervalDays * 86400000;
+        pu.intervalDays = 3;
+        pu.dueAt = Date.now() + 3 * DAY_MS; // 3日後
         stats.correct += 1;
+        earnedPts = Number(sp.good ?? 5);
       } else {
         pu.perfectCount = (pu.perfectCount || 0) + 1;
-        pu.intervalDays = Math.max(3, (pu.intervalDays || 1) * 2.5);
-        pu.dueAt = Date.now() + pu.intervalDays * 86400000;
+        pu.intervalDays = 7;
+        pu.dueAt = Date.now() + 7 * DAY_MS; // 1週間後
         stats.correct += 1;
+        earnedPts = Number(sp.perfect ?? 10);
       }
       state.users[uid].stats[q.subject] = stats;
       q.perUser[uid] = pu;
 
-      awardActivity(uid, `${q.subject}演習（${rating}）`, rating === 'perfect' ? 10 : 5, 'study');
+      awardActivity(uid, `${q.subject}演習（${rating}）`, earnedPts, 'study');
       await Promise.all([saveState(), saveQuestionDoc(q)]);
       pickNextQuestion();
+    };
+
+    // ④ 保管庫からの復活ボタン
+    window.restoreQuestion = async function(id) {
+      const uid = activeLearnerId();
+      const q = questions.find(x => x.id === id);
+      if (!q) return;
+      q.perUser = q.perUser || {};
+      q.perUser[uid] = { perfectCount: 0, reps: 0, intervalDays: 0, dueAt: 0 };
+      renderVault();
+      pickNextQuestion();
+      await saveQuestionDoc(q);
+      toast('問題を保管庫から復活しました');
     };
 
     function renderVault() {
@@ -816,7 +898,10 @@
                 ${q.promptPhoto ? `<img src="${q.promptPhoto}" class="q-photo" style="max-height:110px;" alt="" />` : ''}
                 <div class="muted">#${q.tag || 'タグなし'}</div>
               </div>
-              ${isAdmin() ? `<button type="button" onclick="deleteQuestion('${q.id}')">完全削除</button>` : ''}
+              <div style="display:flex;gap:6px;flex-shrink:0;">
+                <button type="button" class="soft" onclick="restoreQuestion('${q.id}')">復活</button>
+                ${isAdmin() ? `<button type="button" onclick="deleteQuestion('${q.id}')">完全削除</button>` : ''}
+              </div>
             </div>
           `).join('')}
         </div>
@@ -899,17 +984,18 @@
     }
 
     function renderChoresAndRewards() {
-      const uid = currentRole === 'admin' ? 'hiroto' : currentRole;
+      const uid = activeLearnerId();
       const u = state.users[uid];
       document.getElementById('addChoreBtn').classList.toggle('hidden', !isAdmin());
       document.getElementById('addRewardBtn').classList.toggle('hidden', !isAdmin());
+      document.getElementById('rewardBalanceRow').classList.toggle('hidden', isAdmin());
       document.getElementById('rewardBalance').textContent = u.points;
 
       document.getElementById('choreList').innerHTML = state.chores.map(c => `
         <div class="row">
           <div><strong>${c.title}</strong> <span class="pill">+${c.points} pt</span></div>
           <div style="display:flex;gap:6px;">
-            <button type="button" class="primary" onclick="completeChore('${c.id}')">完了</button>
+            ${!isAdmin() ? `<button type="button" class="primary" onclick="completeChore('${c.id}')">完了</button>` : ''}
             ${isAdmin() ? `
               <button type="button" onclick="openEdit('chore','${c.id}')">編集</button>
               <button type="button" onclick="deleteItem('chore','${c.id}')">削除</button>
@@ -922,7 +1008,7 @@
         <div class="row">
           <div><strong>${r.title}</strong> <span class="pill">${r.points} pt</span></div>
           <div style="display:flex;gap:6px;">
-            <button type="button" class="primary" ${u.points < r.points ? 'disabled' : ''} onclick="redeemReward('${r.id}')">交換する</button>
+            ${!isAdmin() ? `<button type="button" class="primary" ${u.points < r.points ? 'disabled' : ''} onclick="redeemReward('${r.id}')">交換する</button>` : ''}
             ${isAdmin() ? `
               <button type="button" onclick="openEdit('reward','${r.id}')">編集</button>
               <button type="button" onclick="deleteItem('reward','${r.id}')">削除</button>
@@ -933,7 +1019,7 @@
     }
 
     window.completeChore = function(id) {
-      const uid = currentRole === 'admin' ? 'hiroto' : currentRole;
+      const uid = currentRole === 'admin' ? activeLearnerId() : currentRole;
       const c = state.chores.find(x => x.id === id);
       if (!c) return;
       awardActivity(uid, 'お手伝い: ' + c.title, c.points, 'chore');
@@ -942,7 +1028,7 @@
     };
 
     window.redeemReward = function(id) {
-      const uid = currentRole === 'admin' ? 'hiroto' : currentRole;
+      const uid = currentRole === 'admin' ? activeLearnerId() : currentRole;
       const r = state.rewards.find(x => x.id === id);
       const u = state.users[uid];
       if (!r || u.points < r.points) return;
@@ -953,6 +1039,65 @@
       });
       saveState();
       toast(`「${r.title}」と交換しました！`);
+    };
+
+    window.resetPoints = async function(target) {
+      if (!isAdmin()) return toast('管理者モードで操作してください');
+      const targets = target === 'all' ? ['hiroto', 'rina'] : [target];
+      const names = targets.map(id => state.users[id]?.name || id).join('・');
+      if (!confirm(`${names} のポイントを 0 pt にリセットしますか？`)) return;
+      for (const id of targets) {
+        const u = state.users[id];
+        if (!u) continue;
+        const prev = u.points || 0;
+        u.points = 0;
+        state.history.unshift({
+          id: 'h_' + Date.now() + '_' + id,
+          user: id, type: 'reset', label: '管理者リセット',
+          points: -prev, timestamp: new Date().toISOString()
+        });
+      }
+      state.history = state.history.slice(0, 200);
+      await saveState();
+      toast(`${names} のポイントをリセットしました`);
+    };
+
+    // ⑦ 管理者のみ: 獲得・使用ポイント履歴を削除（元に戻す）
+    window.undoHistoryItem = async function(histId) {
+      if (!isAdmin()) return;
+      const idx = state.history.findIndex(h => h.id === histId);
+      if (idx === -1) return;
+      const h = state.history[idx];
+      if (!confirm(`「${h.label}（${h.points >= 0 ? '+' : ''}${h.points}pt）」を取り消して元に戻しますか？`)) return;
+      const u = state.users[h.user];
+      if (u && typeof h.points === 'number') {
+        u.points = Math.max(0, (u.points || 0) - h.points);
+      }
+      state.history.splice(idx, 1);
+      await saveState();
+      renderStats();
+      toast('取り消してポイントを元に戻しました');
+    };
+
+    // ③ 成績グラフのリセット・履歴の全削除・期間指定削除
+    window.resetStatsGraph = async function() {
+      if (!isAdmin()) return;
+      const uid = activeLearnerId();
+      const name = state.users[uid]?.name || uid;
+      if (!confirm(`${name} の成績グラフ（教科別正答率）をリセットしますか？`)) return;
+      state.users[uid].stats = {};
+      await saveState();
+      renderStats();
+      toast(`${name} のグラフをリセットしました`);
+    };
+
+    window.resetAllHistory = async function() {
+      if (!isAdmin()) return;
+      if (!confirm('全員の履歴をすべて削除しますか？（ポイント残高は変わりません）')) return;
+      state.history = [];
+      await saveState();
+      renderStats();
+      toast('履歴をすべて削除しました');
     };
 
     window.openEdit = function(kind, id) {
@@ -977,6 +1122,8 @@
     function renderStats() {
       const targetSel = document.getElementById('statsTargetSelect');
       targetSel.classList.toggle('hidden', currentRole !== 'admin');
+      document.getElementById('adminStatsTools').classList.toggle('hidden', !isAdmin());
+
       const uid = activeLearnerId();
       const u = state.users[uid];
       const rates = SUBJECTS.map(s => {
@@ -999,24 +1146,59 @@
         return `<div class="row"><div><strong>${s}</strong>（${r}%）</div><div class="muted">${tip}</div></div>`;
       }).join('');
 
-      const hist = (state.history || []).filter(h => currentRole === 'admin' || h.user === uid).slice(0, 30);
+      const hist = (state.history || []).filter(h => currentRole === 'admin' || h.user === uid).slice(0, 50);
       document.getElementById('historyList').innerHTML = hist.length
-        ? hist.map(h => `<div class="row"><div><span class="pill">${h.user}</span> ${h.label}</div><strong>${h.points >= 0 ? '+' : ''}${h.points} pt</strong></div>`).join('')
+        ? hist.map(h => {
+            const d = (h.timestamp || '').slice(0, 10);
+            return `<div class="row">
+              <div>
+                <span class="pill">${h.user}</span> ${h.label}
+                <div class="muted">${d}</div>
+              </div>
+              <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
+                <strong>${h.points >= 0 ? '+' : ''}${h.points} pt</strong>
+                ${isAdmin() ? `<button type="button" onclick="undoHistoryItem('${h.id}')">元に戻す</button>` : ''}
+              </div>
+            </div>`;
+          }).join('')
         : '<div class="muted">履歴はまだありません。</div>';
     }
 
     function renderAll() {
-      const uid = activeLearnerId();
-      const u = state.users[uid];
-      const everyN = Math.max(1, Number(state.scratchConfig.everyN || 5));
-      document.getElementById('walletTitle').textContent = `${u.name}のウォレット`;
-      document.getElementById('walletTotalCount').textContent = `累計 ${u.totalCount || 0} 回`;
-      document.getElementById('walletPoints').textContent = u.points || 0;
-      document.getElementById('ticketCount').textContent = u.tickets || 0;
-      document.getElementById('ticketRuleText').textContent = `勉強・お手伝い ${everyN}回ごとに1枚もらえるよ`;
-      const rem = Math.max(0, everyN - (u.progressInCycle || 0));
-      document.getElementById('nextScratchText').textContent = `次のスクラッチまで あと ${rem} 回！`;
-      document.getElementById('scratchProgress').style.width = `${Math.min(100, ((u.progressInCycle || 0) / everyN) * 100)}%`;
+      ensureStudyPoints();
+      const adminMode = isAdmin();
+      document.getElementById('learnerHomeView').classList.toggle('hidden', adminMode);
+      document.getElementById('adminHomeView').classList.toggle('hidden', !adminMode);
+
+      document.getElementById('btnPtsAgain').textContent = state.studyPoints.again;
+      document.getElementById('btnPtsGood').textContent = state.studyPoints.good;
+      document.getElementById('btnPtsPerfect').textContent = state.studyPoints.perfect;
+
+      if (adminMode) {
+        document.getElementById('cfgPtsAgain').value = state.studyPoints.again;
+        document.getElementById('cfgPtsGood').value = state.studyPoints.good;
+        document.getElementById('cfgPtsPerfect').value = state.studyPoints.perfect;
+        document.getElementById('adminLearnerSummary').innerHTML = ['hiroto', 'rina'].map(id => {
+          const lu = state.users[id];
+          return `<div class="card" style="margin:0;">
+            <div style="font-weight:800;">${lu.name}</div>
+            <div style="font-size:24px;font-weight:900;color:var(--accent);">${lu.points || 0} pt</div>
+            <div class="muted">累計 ${lu.totalCount || 0}回 ／ 🎟 ${lu.tickets || 0}枚</div>
+          </div>`;
+        }).join('');
+      } else {
+        const uid = activeLearnerId();
+        const u = state.users[uid];
+        const everyN = Math.max(1, Number(state.scratchConfig.everyN || 5));
+        document.getElementById('walletTitle').textContent = `${u.name}のウォレット`;
+        document.getElementById('walletTotalCount').textContent = `累計 ${u.totalCount || 0} 回`;
+        document.getElementById('walletPoints').textContent = u.points || 0;
+        document.getElementById('ticketCount').textContent = u.tickets || 0;
+        document.getElementById('ticketRuleText').textContent = `勉強・お手伝い ${everyN}回ごとに1枚もらえるよ`;
+        const rem = Math.max(0, everyN - (u.progressInCycle || 0));
+        document.getElementById('nextScratchText').textContent = `次のスクラッチまで あと ${rem} 回！`;
+        document.getElementById('scratchProgress').style.width = `${Math.min(100, ((u.progressInCycle || 0) / everyN) * 100)}%`;
+      }
 
       renderVault();
       renderScratchSection();
@@ -1042,24 +1224,64 @@
       b.addEventListener('click', () => window.switchTab(b.dataset.tab));
     });
 
+    // ⑤ 学習者を選択している場合はユーザー固定（管理者へはPINで切替可）
     document.getElementById('userSelect').addEventListener('change', e => {
       if (lockedRole && lockedRole !== 'admin') {
         e.target.value = lockedRole;
         return;
       }
       const val = e.target.value;
-      if (val === 'admin' && !adminUnlocked) {
-        const pin = prompt('管理者PINを入力してください（初期: 1234）');
-        if (pin !== ADMIN_PIN) {
-          toast('PINが違います');
+      if (val === 'admin') {
+        if (!adminUnlocked) {
+          const pin = prompt('管理者PINを入力してください（初期: 1234）');
+          if (pin !== ADMIN_PIN) {
+            toast('PINが違います');
+            e.target.value = currentRole;
+            return;
+          }
+          adminUnlocked = true;
+        }
+        currentRole = 'admin';
+      } else {
+        if (currentRole !== 'admin' && val !== currentRole) {
+          toast('学習者は固定されています');
           e.target.value = currentRole;
           return;
         }
-        adminUnlocked = true;
+        currentRole = val;
+        lockedRole = val;
+        applyLockedRole();
       }
-      currentRole = val;
       renderAll();
       pickNextQuestion();
+    });
+
+    document.getElementById('saveStudyPtsBtn').addEventListener('click', async () => {
+      if (!isAdmin()) return;
+      state.studyPoints = {
+        again: Math.max(0, Number(document.getElementById('cfgPtsAgain').value || 0)),
+        good: Math.max(0, Number(document.getElementById('cfgPtsGood').value || 0)),
+        perfect: Math.max(0, Number(document.getElementById('cfgPtsPerfect').value || 0))
+      };
+      await saveState();
+      toast('解答ポイントを保存しました');
+    });
+
+    document.getElementById('deleteHistByRangeBtn').addEventListener('click', async () => {
+      if (!isAdmin()) return;
+      const start = document.getElementById('delHistStart').value;
+      const end = document.getElementById('delHistEnd').value;
+      if (!start || !end) return toast('開始日と終了日を選択してください');
+      const before = state.history.length;
+      state.history = state.history.filter(h => {
+        const d = (h.timestamp || '').slice(0, 10);
+        return d < start || d > end;
+      });
+      const removed = before - state.history.length;
+      if (!removed) return toast('該当期間の履歴がありませんでした');
+      await saveState();
+      renderStats();
+      toast(`${removed} 件の履歴を削除しました`);
     });
 
     document.getElementById('statsTargetSelect').addEventListener('change', () => {
@@ -1167,7 +1389,8 @@
     });
 
     document.getElementById('useTicketBtn').addEventListener('click', () => {
-      const uid = currentRole === 'admin' ? 'hiroto' : currentRole;
+      if (isAdmin()) return toast('管理者モードではスクラッチを引けません');
+      const uid = currentRole;
       const u = state.users[uid];
       if ((u.tickets || 0) <= 0) return toast('チケットがありません');
       u.tickets -= 1;
@@ -1179,7 +1402,7 @@
 
     document.getElementById('confirmScratchBtn').addEventListener('click', () => {
       if (pendingScratchPrize === null) return;
-      const uid = currentRole === 'admin' ? 'hiroto' : currentRole;
+      const uid = currentRole;
       state.users[uid].points = (state.users[uid].points || 0) + pendingScratchPrize;
       state.history.unshift({
         id: 'h_' + Date.now(), user: uid, type: 'scratch',

@@ -37,7 +37,7 @@
       padding: 10px 14px;
       display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between;
     }
-    .brand { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 15px; }
+    .brand { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-weight: 800; font-size: 15px; }
     .sync-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
     .badge {
       font-size: 11px; font-weight: 700; padding: 4px 9px; border-radius: 999px;
@@ -53,6 +53,7 @@
     }
     button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
     button.soft { background: var(--accent-soft); color: var(--accent); border-color: #fecdd3; }
+    button.locked { background: #1f2430; color: #fff; border-color: #1f2430; }
     button:disabled { opacity: 0.45; cursor: not-allowed; }
     main { max-width: 820px; margin: 0 auto; padding: 14px; }
     .card {
@@ -143,6 +144,7 @@
         <option value="rina">リナ（学習者2）</option>
         <option value="admin">管理者</option>
       </select>
+      <button id="lockRoleBtn" type="button">固定</button>
     </div>
     <div class="sync-row">
       <span id="syncBadge" class="badge warn">接続中...</span>
@@ -342,7 +344,7 @@
     <section id="tab-vault" class="tab-panel hidden">
       <div class="card">
         <div class="section-title">保管庫（「完璧」3回達成）</div>
-        <div class="muted">カテゴリ別に整理されます。「復活」を押すと再びトレーニングに出題されます。</div>
+        <div id="vaultHint" class="muted">カテゴリ別に整理されます。「復活」を押すと再びトレーニングに出題されます。</div>
         <div id="vaultList" style="margin-top:10px;"></div>
       </div>
     </section>
@@ -517,6 +519,7 @@
     const SUBJECTS = ['国語','社会','数学','理科','英語','音楽','美術','保健体育','技術・家庭'];
     const ADMIN_PIN = '1234';
     const STORAGE_KEY = 'study_scratch_fb_cache_v3';
+    const LOCKED_ROLE_KEY = 'study_scratch_locked_role_v1';
     const MAX_IMAGE_BYTES = 700 * 1024;
     const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -634,20 +637,34 @@
       toast._t = setTimeout(() => el.classList.remove('show'), 2200);
     }
 
+    function updateLockButtonUi() {
+      const btn = document.getElementById('lockRoleBtn');
+      const isLockedToCurrent = Boolean(lockedRole && lockedRole === currentRole);
+      btn.classList.toggle('locked', isLockedToCurrent);
+      if (lockedRole === 'admin') {
+        btn.textContent = isAdmin() ? '固定解除' : '管理者固定中';
+      } else if (isLockedToCurrent) {
+        btn.textContent = '固定中';
+      } else {
+        btn.textContent = '固定';
+      }
+    }
+
     function applyLockedRole() {
       const sel = document.getElementById('userSelect');
+      Array.from(sel.options).forEach(opt => { opt.disabled = false; });
       if (lockedRole) {
         currentRole = lockedRole;
         sel.value = lockedRole;
         if (lockedRole !== 'admin') {
           Array.from(sel.options).forEach(opt => {
-            if (opt.value !== lockedRole) opt.disabled = true;
+            if (opt.value !== lockedRole && opt.value !== 'admin') opt.disabled = true;
           });
-          sel.disabled = true;
         }
       } else {
         sel.value = currentRole;
       }
+      updateLockButtonUi();
     }
 
     async function saveState() {
@@ -921,12 +938,18 @@
       pickNextQuestion();
     };
 
+    // ① 保管庫の復活（管理者は2人分リセット、学習者は自分のみリセット）
     window.restoreQuestion = async function(id) {
-      const uid = activeLearnerId();
       const q = questions.find(x => x.id === id);
       if (!q) return;
       q.perUser = q.perUser || {};
-      q.perUser[uid] = { perfectCount: 0, reps: 0, intervalDays: 0, dueAt: 0 };
+      if (isAdmin()) {
+        q.perUser.hiroto = { perfectCount: 0, reps: 0, intervalDays: 0, dueAt: 0 };
+        q.perUser.rina   = { perfectCount: 0, reps: 0, intervalDays: 0, dueAt: 0 };
+      } else {
+        const uid = activeLearnerId();
+        q.perUser[uid] = { perfectCount: 0, reps: 0, intervalDays: 0, dueAt: 0 };
+      }
       renderVault();
       pickNextQuestion();
       await saveQuestionDoc(q);
@@ -1010,12 +1033,29 @@
       document.getElementById('questionEditModal').classList.add('open');
     };
 
+    // ① 管理者保管庫は「ヒロト・リナとも完璧3回以上」のみ表示
     function renderVault() {
+      const adminView = isAdmin();
       const uid = activeLearnerId();
+      const hint = document.getElementById('vaultHint');
+      hint.textContent = adminView
+        ? '管理者保管庫：ヒロト・リナの両方が「完璧」3回達成した問題を表示します。'
+        : 'カテゴリ別に整理されます。「復活」を押すと再びトレーニングに出題されます。';
+
       const list = document.getElementById('vaultList');
-      const vaulted = questions.filter(q => (q.perUser?.[uid]?.perfectCount || 0) >= 3);
+      const vaulted = questions.filter(q => {
+        if (adminView) {
+          const hPerf = q.perUser?.hiroto?.perfectCount || 0;
+          const rPerf = q.perUser?.rina?.perfectCount || 0;
+          return hPerf >= 3 && rPerf >= 3;
+        }
+        return (q.perUser?.[uid]?.perfectCount || 0) >= 3;
+      });
+
       if (!vaulted.length) {
-        list.innerHTML = '<div class="muted">まだ保管庫に入った問題はありません。</div>';
+        list.innerHTML = adminView
+          ? '<div class="muted">2人とも完璧3回を達成した問題はまだありません。</div>'
+          : '<div class="muted">まだ保管庫に入った問題はありません。</div>';
         return;
       }
       const grouped = {};
@@ -1035,7 +1075,7 @@
               </div>
               <div style="display:flex;gap:6px;flex-shrink:0;">
                 <button type="button" class="soft" onclick="restoreQuestion('${q.id}')">復活</button>
-                ${isAdmin() ? `<button type="button" onclick="deleteQuestion('${q.id}')">完全削除</button>` : ''}
+                ${adminView ? `<button type="button" onclick="deleteQuestion('${q.id}')">完全削除</button>` : ''}
               </div>
             </div>
           `).join('')}
@@ -1336,6 +1376,7 @@
         document.getElementById('scratchProgress').style.width = `${Math.min(100, ((u.progressInCycle || 0) / everyN) * 100)}%`;
       }
 
+      updateLockButtonUi();
       renderVault();
       renderScratchSection();
       renderChoresAndRewards();
@@ -1353,23 +1394,61 @@
       editQSubjSel.add(new Option(s, s));
     });
 
+    // ② URL ?u= を最優先、なければ端末の固定設定（localStorage）から起動
     const params = new URLSearchParams(location.search);
-    const rawLocked = params.get('u');
-    if (rawLocked && ['hiroto', 'rina', 'admin'].includes(rawLocked)) {
-      lockedRole = rawLocked;
-      applyLockedRole();
+    const paramRole = params.get('u');
+    const savedRole = (() => {
+      try { return localStorage.getItem(LOCKED_ROLE_KEY); } catch { return null; }
+    })();
+
+    if (paramRole && ['hiroto', 'rina', 'admin'].includes(paramRole)) {
+      lockedRole = paramRole;
+      currentRole = paramRole;
+      try { localStorage.setItem(LOCKED_ROLE_KEY, paramRole); } catch {}
+    } else if (savedRole && ['hiroto', 'rina', 'admin'].includes(savedRole)) {
+      lockedRole = savedRole;
+      currentRole = savedRole;
     }
+    applyLockedRole();
 
     document.querySelectorAll('nav.bottom button').forEach(b => {
       b.addEventListener('click', () => window.switchTab(b.dataset.tab));
     });
 
-    document.getElementById('userSelect').addEventListener('change', e => {
-      if (lockedRole && lockedRole !== 'admin') {
-        e.target.value = lockedRole;
+    // ② 横の「固定」ボタン
+    document.getElementById('lockRoleBtn').addEventListener('click', () => {
+      if (lockedRole && lockedRole === currentRole) {
+        if (lockedRole === 'admin' && !adminUnlocked) {
+          const pin = prompt('管理者PINを入力してください（初期: 1234）');
+          if (pin !== ADMIN_PIN) return toast('PINが違います');
+          adminUnlocked = true;
+        }
+        lockedRole = null;
+        try { localStorage.removeItem(LOCKED_ROLE_KEY); } catch {}
+        applyLockedRole();
+        renderAll();
+        toast('固定を解除しました');
         return;
       }
+
+      if (currentRole === 'admin' && !adminUnlocked) {
+        const pin = prompt('管理者PINを入力してください（初期: 1234）');
+        if (pin !== ADMIN_PIN) return toast('PINが違います');
+        adminUnlocked = true;
+      }
+      lockedRole = currentRole;
+      try { localStorage.setItem(LOCKED_ROLE_KEY, currentRole); } catch {}
+      applyLockedRole();
+      renderAll();
+      toast('この端末のユーザーを固定しました');
+    });
+
+    document.getElementById('userSelect').addEventListener('change', e => {
       const val = e.target.value;
+      if (lockedRole && lockedRole !== 'admin' && val !== lockedRole && val !== 'admin') {
+        e.target.value = lockedRole;
+        return toast('学習者は固定されています');
+      }
       if (val === 'admin') {
         if (!adminUnlocked) {
           const pin = prompt('管理者PINを入力してください（初期: 1234）');
@@ -1382,15 +1461,9 @@
         }
         currentRole = 'admin';
       } else {
-        if (currentRole !== 'admin' && val !== currentRole) {
-          toast('学習者は固定されています');
-          e.target.value = currentRole;
-          return;
-        }
         currentRole = val;
-        lockedRole = val;
-        applyLockedRole();
       }
+      updateLockButtonUi();
       renderAll();
       pickNextQuestion();
     });
